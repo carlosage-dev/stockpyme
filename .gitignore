@@ -1,0 +1,5 @@
+# Librerías que descarga Composer (se regeneran con "composer install")
+vendor/
+
+# Configuración con contraseñas de la BD, NUNCA se sube
+config.php
