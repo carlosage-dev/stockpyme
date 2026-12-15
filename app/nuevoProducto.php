@@ -14,8 +14,9 @@ $precio_venta = "";
 $stock = "0";
 $stock_minimo = "0";
 $errores = [];
+$modoEdicion = false;
 
-if ($_SERVER['REQUEST_METHOD'] == "POST") {
+if ($_SERVER['REQUEST_METHOD'] == "POST"){
 
     // 1. RECOGER Y LIMPIAR LOS DATOS
     $codigo = strtoupper(trim($_POST['codigo'] ?? ""));
@@ -30,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $errores = validarProducto($ac, $codigo, $nombre, $precio_compra, $precio_venta, $stock, $stock_minimo);
 
     // 3. SI NO HAY ERRORES, GUARDAR
-    if (count($errores) == 0) {
+    if (count($errores) == 0){
         $pro = new Producto();
         $pro->codigo = $codigo;
         $pro->nombre = $nombre;
@@ -40,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $pro->stock = $stock;
         $pro->stock_minimo = $stock_minimo;
 
-        if ($ac->insertarProducto($pro)) {
+        if ($ac->insertarProducto($pro)){
             header("Location: productos.php?alta=ok");
             exit();
         }

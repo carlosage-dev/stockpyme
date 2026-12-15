@@ -11,6 +11,7 @@
     <h1>📦 StockPyme</h1>
     <nav>
         <a href="productos.php">Productos</a>
+        <a href="movimientos.php">Movimientos</a>
     </nav>
 </header>
 <main>

@@ -2,6 +2,7 @@
 require_once __DIR__ . "/../../config.php";
 require_once __DIR__ . "/Producto.php";
 require_once __DIR__ . "/Categoria.php";
+require_once __DIR__ . "/Movimiento.php";
 
 /*
  * Acceso a datos con BD y Patrón Singleton
@@ -48,7 +49,7 @@ class AccesoDatos {
         return $tablaresu;
     }
 
-        // Devuelve todas las categorías ordenadas por nombre
+    // Devuelve todas las categorías ordenadas por nombre
     public function getCategorias(): array {
         $tablaresu = [];
         $stmt = $this->dbh->prepare("select * from categorias order by nombre");
@@ -70,6 +71,18 @@ class AccesoDatos {
         return $stmt->fetchColumn() > 0;
     }
 
+    // Devuelve un producto por su id, o false si no existe
+    public function getProducto(int $id_producto){
+        $pro = false;
+        $stmt = $this->dbh->prepare("select * from productos where id_producto = :id_producto");
+        $stmt->bindValue(":id_producto", $id_producto);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Producto');
+        if ($stmt->execute()){
+            $pro = $stmt->fetch();
+        }
+        return $pro;
+    }
+
     // Inserta un producto nuevo. Devuelve true si se ha insertado
     public function insertarProducto(Producto $pro): bool {
         $stmt = $this->dbh->prepare("insert into productos
@@ -85,18 +98,6 @@ class AccesoDatos {
         $stmt->bindValue(":stock_minimo", $pro->stock_minimo);
         $stmt->execute();
         return $stmt->rowCount() === 1;
-    }
-
-        // Devuelve un producto por su id, o false si no existe
-    public function getProducto(int $id_producto){
-        $pro = false;
-        $stmt = $this->dbh->prepare("select * from productos where id_producto = :id_producto");
-        $stmt->bindValue(":id_producto", $id_producto);
-        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Producto');
-        if ($stmt->execute()){
-            $pro = $stmt->fetch();
-        }
-        return $pro;
     }
 
     // Modifica un producto. Devuelve true si la consulta se ha ejecutado bien
@@ -121,7 +122,7 @@ class AccesoDatos {
         return $stmt->execute();
     }
 
-        // Devuelve true si el producto tiene movimientos o líneas de presupuesto
+    // Devuelve true si el producto tiene movimientos o líneas de presupuesto
     public function tieneHistorial(int $id_producto): bool {
         $stmt = $this->dbh->prepare("select count(*) from movimientos where id_producto = :id_producto");
         $stmt->bindValue(":id_producto", $id_producto);
@@ -142,6 +143,70 @@ class AccesoDatos {
         $stmt->bindValue(":id_producto", $id_producto);
         $stmt->execute();
         return $stmt->rowCount() === 1;
+    }
+
+    // Devuelve los últimos movimientos con el código y nombre del producto
+    public function getMovimientos(): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select m.*, p.codigo, p.nombre
+                                     from movimientos m
+                                     join productos p on m.id_producto = p.id_producto
+                                     order by m.fecha desc, m.id_movimiento desc
+                                     limit 20");
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Movimiento');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Registra una entrada o salida de stock usando una TRANSACCIÓN:
+    // o se guardan las dos cosas (stock + movimiento) o no se guarda ninguna
+    // Devuelve true si todo ha ido bien
+    public function registrarMovimiento(int $id_producto, string $tipo, int $cantidad, string $observaciones): bool {
+        try {
+            $this->dbh->beginTransaction();
+
+            // 1. Actualizar el stock del producto
+            if ($tipo == "entrada"){
+                $stmt = $this->dbh->prepare("update productos set stock = stock + :cantidad
+                                             where id_producto = :id_producto");
+                $stmt->bindValue(":cantidad", $cantidad);
+                $stmt->bindValue(":id_producto", $id_producto);
+            } else {
+                // Solo resta si hay stock suficiente (el stock nunca queda negativo)
+                $stmt = $this->dbh->prepare("update productos set stock = stock - :cantidad
+                                             where id_producto = :id_producto and stock >= :stock_necesario");
+                $stmt->bindValue(":cantidad", $cantidad);
+                $stmt->bindValue(":id_producto", $id_producto);
+                $stmt->bindValue(":stock_necesario", $cantidad);
+            }
+            $stmt->execute();
+
+            if ($stmt->rowCount() != 1){
+                // No existe el producto o no hay stock suficiente: deshacemos
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            // 2. Guardar el movimiento en el historial
+            $stmt = $this->dbh->prepare("insert into movimientos (id_producto, tipo, cantidad, observaciones)
+                                         values (:id_producto, :tipo, :cantidad, :observaciones)");
+            $stmt->bindValue(":id_producto", $id_producto);
+            $stmt->bindValue(":tipo", $tipo);
+            $stmt->bindValue(":cantidad", $cantidad);
+            $stmt->bindValue(":observaciones", $observaciones);
+            $stmt->execute();
+
+            // 3. Todo bien: confirmamos los dos cambios a la vez
+            $this->dbh->commit();
+            return true;
+
+        } catch (PDOException $e){
+            // Si algo falla a mitad, deshacemos todo lo que se hubiera hecho
+            $this->dbh->rollBack();
+            return false;
+        }
     }
 
 }

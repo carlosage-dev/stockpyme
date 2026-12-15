@@ -5,6 +5,7 @@ require_once "validacionProducto.php";
 $ac = AccesoDatos::initModelo();
 $tcategorias = $ac->getCategorias();
 $errores = [];
+$modoEdicion = true;
 
 // El id del producto viene en la URL: editarProducto.php?id=3
 $id_producto = $_GET['id'] ?? "";
@@ -31,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
     $id_categoria = $_POST['id_categoria'] ?? "";
     $precio_compra = str_replace(",", ".", trim($_POST['precio_compra'] ?? ""));
     $precio_venta = str_replace(",", ".", trim($_POST['precio_venta'] ?? ""));
-    $stock = trim($_POST['stock'] ?? "");
+    $stock = (string) $pro->stock;   // el stock NO se edita aquí: se mantiene el actual
     $stock_minimo = trim($_POST['stock_minimo'] ?? "");
 
     // 2. VALIDAR (le paso el id para que no se compare el código consigo mismo)
@@ -61,8 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
     $id_categoria = ($pro->id_categoria == null) ? "" : $pro->id_categoria;
     $precio_compra = $pro->precio_compra;
     $precio_venta = $pro->precio_venta;
-    $stock = $pro->stock;
-    $stock_minimo = $pro->stock_minimo;
+    $stock = (string) $pro->stock;
+    $stock_minimo = (string) $pro->stock_minimo;
 }
 
 $titulo = "Editar producto " . $pro->codigo;

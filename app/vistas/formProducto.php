@@ -1,6 +1,7 @@
 <?php include __DIR__ . "/cabecera.php"; ?>
 
 <h2><?= htmlspecialchars($titulo) ?></h2>
+
 <?php if (count($errores) > 0): ?>
     <div class="error">
         <ul>
@@ -36,7 +37,12 @@
     <input type="text" name="precio_venta" id="precio_venta" value="<?= htmlspecialchars($precio_venta) ?>">
 
     <label for="stock">Stock actual *</label>
-    <input type="text" name="stock" id="stock" value="<?= htmlspecialchars($stock) ?>">
+    <?php if ($modoEdicion): ?>
+        <input type="text" id="stock" value="<?= htmlspecialchars($stock) ?>" disabled>
+        <small>El stock solo se cambia desde <a href="movimientos.php">Movimientos</a>, para que quede registrado.</small>
+    <?php else: ?>
+        <input type="text" name="stock" id="stock" value="<?= htmlspecialchars($stock) ?>">
+    <?php endif; ?>
 
     <label for="stock_minimo">Stock mínimo *</label>
     <input type="text" name="stock_minimo" id="stock_minimo" value="<?= htmlspecialchars($stock_minimo) ?>">

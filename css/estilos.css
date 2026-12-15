@@ -28,3 +28,7 @@ footer { text-align: center; color: #777; font-size: 13px; padding: 20px; }
 .botones { margin-top: 20px; display: flex; gap: 15px; align-items: center; }
 .boton-peligro { background: #d93025; }
 .boton-peligro:hover { background: #b3261e; }
+h3 { margin-top: 35px; }
+small { color: #666; margin-top: 4px; }
+.tipo-entrada { color: #1e8e3e; font-weight: bold; }
+.tipo-salida { color: #d93025; font-weight: bold; }
