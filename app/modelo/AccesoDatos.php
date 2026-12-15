@@ -121,4 +121,27 @@ class AccesoDatos {
         return $stmt->execute();
     }
 
+        // Devuelve true si el producto tiene movimientos o líneas de presupuesto
+    public function tieneHistorial(int $id_producto): bool {
+        $stmt = $this->dbh->prepare("select count(*) from movimientos where id_producto = :id_producto");
+        $stmt->bindValue(":id_producto", $id_producto);
+        $stmt->execute();
+        $num_movimientos = $stmt->fetchColumn();
+
+        $stmt = $this->dbh->prepare("select count(*) from lineas_presupuesto where id_producto = :id_producto");
+        $stmt->bindValue(":id_producto", $id_producto);
+        $stmt->execute();
+        $num_lineas = $stmt->fetchColumn();
+
+        return ($num_movimientos + $num_lineas) > 0;
+    }
+
+    // Borra un producto. Devuelve true si se ha borrado
+    public function borrarProducto(int $id_producto): bool {
+        $stmt = $this->dbh->prepare("delete from productos where id_producto = :id_producto");
+        $stmt->bindValue(":id_producto", $id_producto);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
 }

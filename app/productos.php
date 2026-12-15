@@ -10,5 +10,8 @@ if (isset($_GET['alta'])){
 if (isset($_GET['editado'])){
     $mensaje = "Producto modificado correctamente";
 }
+if (isset($_GET['borrado'])){
+    $mensaje = "Producto borrado correctamente";
+}
 $titulo = "Productos";
 include "vistas/verProductos.php";

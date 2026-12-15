@@ -34,7 +34,11 @@
                     <span class="aviso">Bajo mínimo</span>
                 <?php endif; ?>
             </td>
-            <td><a href="editarProducto.php?id=<?= $pro->id_producto ?>">Editar</a></td>
+
+            <td>
+                <a href="editarProducto.php?id=<?= $pro->id_producto ?>">Editar</a> ·
+                <a href="borrarProducto.php?id=<?= $pro->id_producto ?>">Borrar</a>
+            </td>
         </tr>
     <?php endforeach; ?>
 </table>

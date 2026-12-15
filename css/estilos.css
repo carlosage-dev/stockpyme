@@ -26,3 +26,5 @@ footer { text-align: center; color: #777; font-size: 13px; padding: 20px; }
 .formulario label { margin-top: 12px; font-weight: bold; }
 .formulario input, .formulario select { padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; }
 .botones { margin-top: 20px; display: flex; gap: 15px; align-items: center; }
+.boton-peligro { background: #d93025; }
+.boton-peligro:hover { background: #b3261e; }
