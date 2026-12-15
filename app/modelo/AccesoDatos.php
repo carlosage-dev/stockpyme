@@ -3,6 +3,7 @@ require_once __DIR__ . "/../../config.php";
 require_once __DIR__ . "/Producto.php";
 require_once __DIR__ . "/Categoria.php";
 require_once __DIR__ . "/Movimiento.php";
+require_once __DIR__ . "/Usuario.php";
 
 /*
  * Acceso a datos con BD y Patrón Singleton
@@ -207,6 +208,30 @@ class AccesoDatos {
             $this->dbh->rollBack();
             return false;
         }
+    }
+
+        // Devuelve el usuario con ese email, o false si no existe
+    public function getUsuarioPorEmail(string $email){
+        $usu = false;
+        $stmt = $this->dbh->prepare("select * from usuarios where email = :email");
+        $stmt->bindValue(":email", $email);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Usuario');
+        if ($stmt->execute()){
+            $usu = $stmt->fetch();
+        }
+        return $usu;
+    }
+
+    // Inserta un usuario nuevo. Devuelve true si se ha insertado
+    public function insertarUsuario(Usuario $usu): bool {
+        $stmt = $this->dbh->prepare("insert into usuarios (nombre, email, password_hash, rol)
+                                     values (:nombre, :email, :password_hash, :rol)");
+        $stmt->bindValue(":nombre", $usu->nombre);
+        $stmt->bindValue(":email", $usu->email);
+        $stmt->bindValue(":password_hash", $usu->password_hash);
+        $stmt->bindValue(":rol", $usu->rol);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
     }
 
 }
