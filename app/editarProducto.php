@@ -1,0 +1,69 @@
+<?php
+require_once "modelo/AccesoDatos.php";
+require_once "validacionProducto.php";
+
+$ac = AccesoDatos::initModelo();
+$tcategorias = $ac->getCategorias();
+$errores = [];
+
+// El id del producto viene en la URL: editarProducto.php?id=3
+$id_producto = $_GET['id'] ?? "";
+
+if (!ctype_digit($id_producto)){
+    $mensajeError = "PRODUCTO NO VÁLIDO";
+    include "vistas/verError.php";
+    exit();
+}
+
+$pro = $ac->getProducto($id_producto);
+
+if (!$pro){
+    $mensajeError = "NO EXISTE NINGÚN PRODUCTO CON ESE ID";
+    include "vistas/verError.php";
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == "POST"){
+
+    // 1. RECOGER Y LIMPIAR LOS DATOS
+    $codigo = strtoupper(trim($_POST['codigo'] ?? ""));
+    $nombre = trim($_POST['nombre'] ?? "");
+    $id_categoria = $_POST['id_categoria'] ?? "";
+    $precio_compra = str_replace(",", ".", trim($_POST['precio_compra'] ?? ""));
+    $precio_venta = str_replace(",", ".", trim($_POST['precio_venta'] ?? ""));
+    $stock = trim($_POST['stock'] ?? "");
+    $stock_minimo = trim($_POST['stock_minimo'] ?? "");
+
+    // 2. VALIDAR (le paso el id para que no se compare el código consigo mismo)
+    $errores = validarProducto($ac, $codigo, $nombre, $precio_compra, $precio_venta, $stock, $stock_minimo, $id_producto);
+
+    // 3. SI NO HAY ERRORES, GUARDAR LOS CAMBIOS
+    if (count($errores) == 0){
+        $pro->codigo = $codigo;
+        $pro->nombre = $nombre;
+        $pro->id_categoria = ($id_categoria == "") ? null : $id_categoria;
+        $pro->precio_compra = $precio_compra;
+        $pro->precio_venta = $precio_venta;
+        $pro->stock = $stock;
+        $pro->stock_minimo = $stock_minimo;
+
+        if ($ac->modificarProducto($pro)){
+            header("Location: productos.php?editado=ok");
+            exit();
+        }
+        $errores[] = "No se han podido guardar los cambios";
+    }
+
+} else {
+    // GET: relleno el formulario con los datos actuales del producto
+    $codigo = $pro->codigo;
+    $nombre = $pro->nombre;
+    $id_categoria = ($pro->id_categoria == null) ? "" : $pro->id_categoria;
+    $precio_compra = $pro->precio_compra;
+    $precio_venta = $pro->precio_venta;
+    $stock = $pro->stock;
+    $stock_minimo = $pro->stock_minimo;
+}
+
+$titulo = "Editar producto " . $pro->codigo;
+include "vistas/formProducto.php";

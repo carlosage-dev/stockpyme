@@ -59,10 +59,13 @@ class AccesoDatos {
         return $tablaresu;
     }
 
-    // Devuelve true si ya existe un producto con ese código
-    public function existeCodigo(string $codigo): bool {
-        $stmt = $this->dbh->prepare("select count(*) from productos where codigo = :codigo");
+    // Devuelve true si ya existe OTRO producto con ese código
+    // $id_excluir sirve al editar: no compara el producto consigo mismo
+    public function existeCodigo(string $codigo, int $id_excluir = 0): bool {
+        $stmt = $this->dbh->prepare("select count(*) from productos
+                                     where codigo = :codigo and id_producto <> :id_excluir");
         $stmt->bindValue(":codigo", $codigo);
+        $stmt->bindValue(":id_excluir", $id_excluir);
         $stmt->execute();
         return $stmt->fetchColumn() > 0;
     }
@@ -82,6 +85,40 @@ class AccesoDatos {
         $stmt->bindValue(":stock_minimo", $pro->stock_minimo);
         $stmt->execute();
         return $stmt->rowCount() === 1;
+    }
+
+        // Devuelve un producto por su id, o false si no existe
+    public function getProducto(int $id_producto){
+        $pro = false;
+        $stmt = $this->dbh->prepare("select * from productos where id_producto = :id_producto");
+        $stmt->bindValue(":id_producto", $id_producto);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Producto');
+        if ($stmt->execute()){
+            $pro = $stmt->fetch();
+        }
+        return $pro;
+    }
+
+    // Modifica un producto. Devuelve true si la consulta se ha ejecutado bien
+    public function modificarProducto(Producto $pro): bool {
+        $stmt = $this->dbh->prepare("update productos set
+                                        codigo = :codigo,
+                                        nombre = :nombre,
+                                        id_categoria = :id_categoria,
+                                        precio_compra = :precio_compra,
+                                        precio_venta = :precio_venta,
+                                        stock = :stock,
+                                        stock_minimo = :stock_minimo
+                                     where id_producto = :id_producto");
+        $stmt->bindValue(":codigo", $pro->codigo);
+        $stmt->bindValue(":nombre", $pro->nombre);
+        $stmt->bindValue(":id_categoria", $pro->id_categoria);
+        $stmt->bindValue(":precio_compra", $pro->precio_compra);
+        $stmt->bindValue(":precio_venta", $pro->precio_venta);
+        $stmt->bindValue(":stock", $pro->stock);
+        $stmt->bindValue(":stock_minimo", $pro->stock_minimo);
+        $stmt->bindValue(":id_producto", $pro->id_producto);
+        return $stmt->execute();
     }
 
 }

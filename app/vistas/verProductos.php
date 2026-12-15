@@ -19,6 +19,7 @@
         <th class="numero">Stock</th>
         <th class="numero">Mínimo</th>
         <th></th>
+        <th></th>
     </tr>
     <?php foreach ($tproductos as $pro): ?>
         <tr class="<?= $pro->bajoMinimo() ? 'bajo-minimo' : '' ?>">
@@ -33,6 +34,7 @@
                     <span class="aviso">Bajo mínimo</span>
                 <?php endif; ?>
             </td>
+            <td><a href="editarProducto.php?id=<?= $pro->id_producto ?>">Editar</a></td>
         </tr>
     <?php endforeach; ?>
 </table>

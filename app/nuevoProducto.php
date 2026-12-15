@@ -1,5 +1,6 @@
 <?php
 require_once "modelo/AccesoDatos.php";
+require_once "validacionProducto.php";
 
 $ac = AccesoDatos::initModelo();
 $tcategorias = $ac->getCategorias();
@@ -14,7 +15,7 @@ $stock = "0";
 $stock_minimo = "0";
 $errores = [];
 
-if ($_SERVER['REQUEST_METHOD'] == "POST"){
+if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     // 1. RECOGER Y LIMPIAR LOS DATOS
     $codigo = strtoupper(trim($_POST['codigo'] ?? ""));
@@ -26,34 +27,10 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
     $stock_minimo = trim($_POST['stock_minimo'] ?? "");
 
     // 2. VALIDAR
-    if ($codigo == ""){
-        $errores[] = "El código es obligatorio";
-    } else if ($ac->existeCodigo($codigo)){
-        $errores[] = "Ya existe un producto con el código " . $codigo;
-    }
-
-    if ($nombre == ""){
-        $errores[] = "El nombre es obligatorio";
-    }
-
-    if (!is_numeric($precio_compra) || $precio_compra < 0){
-        $errores[] = "El precio de compra debe ser un número mayor o igual que 0";
-    }
-
-    if (!is_numeric($precio_venta) || $precio_venta < 0){
-        $errores[] = "El precio de venta debe ser un número mayor o igual que 0";
-    }
-
-    if (!ctype_digit($stock)){
-        $errores[] = "El stock debe ser un número entero, sin decimales ni signo";
-    }
-
-    if (!ctype_digit($stock_minimo)){
-        $errores[] = "El stock mínimo debe ser un número entero, sin decimales ni signo";
-    }
+    $errores = validarProducto($ac, $codigo, $nombre, $precio_compra, $precio_venta, $stock, $stock_minimo);
 
     // 3. SI NO HAY ERRORES, GUARDAR
-    if (count($errores) == 0){
+    if (count($errores) == 0) {
         $pro = new Producto();
         $pro->codigo = $codigo;
         $pro->nombre = $nombre;
@@ -63,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
         $pro->stock = $stock;
         $pro->stock_minimo = $stock_minimo;
 
-        if ($ac->insertarProducto($pro)){
+        if ($ac->insertarProducto($pro)) {
             header("Location: productos.php?alta=ok");
             exit();
         }

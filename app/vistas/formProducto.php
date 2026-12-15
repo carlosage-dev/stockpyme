@@ -1,7 +1,6 @@
 <?php include __DIR__ . "/cabecera.php"; ?>
 
-<h2><?= $titulo ?></h2>
-
+<h2><?= htmlspecialchars($titulo) ?></h2>
 <?php if (count($errores) > 0): ?>
     <div class="error">
         <ul>
