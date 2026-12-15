@@ -1,6 +1,13 @@
 <?php include __DIR__ . "/cabecera.php"; ?>
 
 <h2>Inventario de productos</h2>
+
+<?php if ($mensaje != ""): ?>
+    <div class="ok"><?= $mensaje ?></div>
+<?php endif; ?>
+
+<a href="nuevoProducto.php" class="boton">+ Nuevo producto</a>
+
 <p>Total: <?= count($tproductos) ?> productos</p>
 
 <table>
