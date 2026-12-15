@@ -1,4 +1,5 @@
 <?php
+require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
 
 $ac = AccesoDatos::initModelo();
@@ -39,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
 
     // 3. SI NO HAY ERRORES, REGISTRAR
     if (count($errores) == 0){
-        if ($ac->registrarMovimiento($id_producto, $tipo, $cantidad, $observaciones)){
+            if ($ac->registrarMovimiento($id_producto, $tipo, $cantidad, $observaciones, $_SESSION['id_usuario'])){
             header("Location: movimientos.php?ok=1");
             exit();
         }

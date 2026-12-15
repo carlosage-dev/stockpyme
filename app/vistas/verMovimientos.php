@@ -55,6 +55,7 @@
         <th>Tipo</th>
         <th class="numero">Cantidad</th>
         <th>Observaciones</th>
+        <th>Usuario</th>
     </tr>
     <?php foreach ($tmovimientos as $mov): ?>
         <tr>
@@ -69,6 +70,7 @@
             </td>
             <td class="numero"><?= $mov->cantidad ?></td>
             <td><?= $mov->observaciones != null ? htmlspecialchars($mov->observaciones) : '' ?></td>
+            <td><?= $mov->usuario != null ? htmlspecialchars($mov->usuario) : '-' ?></td>
         </tr>
     <?php endforeach; ?>
 </table>

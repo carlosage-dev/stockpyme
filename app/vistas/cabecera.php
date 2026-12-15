@@ -9,9 +9,13 @@
 <body>
 <header>
     <h1>📦 StockPyme</h1>
-    <nav>
-        <a href="productos.php">Productos</a>
-        <a href="movimientos.php">Movimientos</a>
-    </nav>
+    <?php if (isset($_SESSION['id_usuario'])): ?>
+        <nav>
+            <a href="productos.php">Productos</a>
+            <a href="movimientos.php">Movimientos</a>
+            <span class="usuario">👤 <?= htmlspecialchars($_SESSION['nombre']) ?></span>
+            <a href="logout.php">Salir</a>
+        </nav>
+    <?php endif; ?>
 </header>
 <main>

@@ -1,4 +1,5 @@
 <?php
+require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
 require_once "validacionProducto.php";
 

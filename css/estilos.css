@@ -32,3 +32,5 @@ h3 { margin-top: 35px; }
 small { color: #666; margin-top: 4px; }
 .tipo-entrada { color: #1e8e3e; font-weight: bold; }
 .tipo-salida { color: #d93025; font-weight: bold; }
+.usuario { margin-left: 30px; color: #cfd8e3; }
+.login { max-width: 380px; margin: 20px auto; }
