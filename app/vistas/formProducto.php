@@ -13,6 +13,8 @@
 <?php endif; ?>
 
 <form method="post" class="formulario">
+    <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
+
 
     <label for="codigo">Código *</label>
     <input type="text" name="codigo" id="codigo" maxlength="30" value="<?= htmlspecialchars($codigo) ?>">
