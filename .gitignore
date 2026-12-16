@@ -3,3 +3,7 @@ vendor/
 
 # Configuración con contraseñas de la BD, NUNCA se sube
 config.php
+
+# Archivos que suben los usuarios (sí subimos el .htaccess que protege la carpeta)
+subidas/*
+!subidas/.htaccess

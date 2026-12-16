@@ -13,6 +13,7 @@
         <nav>
             <a href="productos.php">Productos</a>
             <a href="movimientos.php">Movimientos</a>
+            <a href="importar.php">Importar Excel</a>
             <span class="usuario">👤 <?= htmlspecialchars($_SESSION['nombre']) ?></span>
             <a href="logout.php">Salir</a>
         </nav>

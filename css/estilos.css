@@ -34,3 +34,24 @@ small { color: #666; margin-top: 4px; }
 .tipo-salida { color: #d93025; font-weight: bold; }
 .usuario { margin-left: 30px; color: #cfd8e3; }
 .login { max-width: 380px; margin: 20px auto; }
+.tabla-previa { overflow-x: auto; margin: 15px 0; }
+.tabla-previa select { width: 100%; padding: 4px; }
+.titulos-excel td { font-style: italic; color: #666; background: #fafafa; }
+.hoja-activa { font-weight: bold; background: #eef2f6; padding: 2px 8px; border-radius: 4px; }
+.boton-secundario { background: none; border: none; color: #1f3a5f; text-decoration: underline; cursor: pointer; padding: 0; font-size: 14px; margin-top: 10px; }
+.resumen { display: flex; gap: 15px; margin: 15px 0; }
+.resumen-ok, .resumen-error { flex: 1; padding: 15px; border-radius: 6px; }
+.resumen-ok { background: #e6f4ea; }
+.resumen-error { background: #fdecea; }
+.resumen strong { font-size: 24px; margin-right: 5px; }
+.celda-editable { width: 100%; min-width: 90px; padding: 4px; border: 1px solid #d93025; border-radius: 3px; }
+.lista-errores { margin: 0; padding-left: 18px; color: #b3261e; font-size: 13px; }
+.etiqueta-nuevo { background: #1e8e3e; color: white; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+.etiqueta-actualizar { background: #1f3a5f; color: white; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+.boton:disabled { background: #aaa; cursor: not-allowed; }
+.fila-aviso { background: #fff8e1; }
+.texto-aviso { color: #8a6d00; font-size: 13px; display: block; }
+.valor-antes { text-decoration: line-through; color: #999; }
+.valor-despues { color: #1e8e3e; }
+.valor-igual { color: #999; }
+.etiqueta-igual { background: #ddd; color: #555; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
