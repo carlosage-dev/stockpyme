@@ -52,3 +52,30 @@ function leerFiltroCategoria(): string {
     }
     return $categoria;
 }
+
+// Deja el NIF/CIF en mayúsculas y sin espacios, guiones ni puntos
+// limpiarNif(" 12.345.678-z ")  ->  "12345678Z"
+function limpiarNif(string $nif): string {
+    return strtoupper(str_replace([" ", "-", "."], "", $nif));
+}
+
+// Comprueba si un NIF (DNI o NIE) o un CIF tiene un formato válido
+//   DNI: 8 números + letra de control           12345678Z
+//   NIE: X, Y o Z + 7 números + letra de control X1234567L
+//   CIF: letra de empresa + 7 números + control  B12345678
+function nifValido(string $nif): bool {
+    $letras = "TRWAGMYFPDXBNJZSQVHLCKE";
+
+    // DNI o NIE: la letra final se calcula con el número módulo 23
+    if (preg_match('/^[XYZ]?[0-9]{7,8}[A-Z]$/', $nif)){
+        // En el NIE, la X vale 0, la Y vale 1 y la Z vale 2
+        $numero = str_replace(["X", "Y", "Z"], ["0", "1", "2"], substr($nif, 0, -1));
+        if (strlen($numero) != 8){
+            return false;
+        }
+        return substr($nif, -1) == $letras[$numero % 23];
+    }
+
+    // CIF: de momento solo comprobamos el formato
+    return preg_match('/^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$/', $nif) == 1;
+}

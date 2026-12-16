@@ -4,6 +4,8 @@ require_once __DIR__ . "/Producto.php";
 require_once __DIR__ . "/Categoria.php";
 require_once __DIR__ . "/Movimiento.php";
 require_once __DIR__ . "/Usuario.php";
+require_once __DIR__ . "/Cliente.php";
+require_once __DIR__ . "/Presupuesto.php";
 
 /*
  * Acceso a datos con BD y Patrón Singleton
@@ -506,6 +508,155 @@ class AccesoDatos {
         $stmt->bindValue(":observaciones", $observaciones);
         $stmt->bindValue(":id_usuario", $id_usuario);
         $stmt->execute();
+    }
+
+    // ===================== CLIENTES =====================
+
+    // Busca clientes por nombre, NIF, email o teléfono, y por tipo ("empresa", "particular" o "" = todos)
+    // Cada cliente trae también cuántos presupuestos tiene (num_presupuestos)
+    public function buscarClientes(string $texto, string $tipo): array {
+        $tablaresu = [];
+        $sql = "select c.*,
+                       (select count(*) from presupuestos pr where pr.id_cliente = c.id_cliente) as num_presupuestos
+                from clientes c
+                where 1 = 1";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " and (c.nombre like :texto1 or c.nif like :texto2 or c.email like :texto3 or c.telefono like :texto4)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+            $parametros[":texto4"] = $patron;
+        }
+
+        if ($tipo != ""){
+            $sql .= " and c.tipo = :tipo";
+            $parametros[":tipo"] = $tipo;
+        }
+
+        $sql .= " order by c.nombre";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Cliente');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Cuántos clientes de cada tipo coinciden con la búsqueda (para las pestañas)
+    // Devuelve: ["empresa" => 5, "particular" => 2]
+    public function contarClientesPorTipo(string $texto): array {
+        $totales = ["empresa" => 0, "particular" => 0];
+        $sql = "select tipo, count(*) as total from clientes";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " where (nombre like :texto1 or nif like :texto2 or email like :texto3 or telefono like :texto4)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+            $parametros[":texto4"] = $patron;
+        }
+
+        $sql .= " group by tipo";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->execute();
+        // FETCH_ASSOC: cada fila es un array ["tipo" => "empresa", "total" => 5]
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila){
+            $totales[$fila['tipo']] = $fila['total'];
+        }
+        return $totales;
+    }
+
+    // Devuelve un cliente por su id, o false si no existe
+    public function getCliente(int $id_cliente){
+        $cli = false;
+        $stmt = $this->dbh->prepare("select * from clientes where id_cliente = :id_cliente");
+        $stmt->bindValue(":id_cliente", $id_cliente);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Cliente');
+        if ($stmt->execute()){
+            $cli = $stmt->fetch();
+        }
+        return $cli;
+    }
+
+    // Devuelve true si ya existe OTRO cliente con ese NIF (al editar no se compara consigo mismo)
+    public function existeNif(string $nif, int $id_excluir = 0): bool {
+        $stmt = $this->dbh->prepare("select count(*) from clientes
+                                     where nif = :nif and id_cliente <> :id_excluir");
+        $stmt->bindValue(":nif", $nif);
+        $stmt->bindValue(":id_excluir", $id_excluir);
+        $stmt->execute();
+        return $stmt->fetchColumn() > 0;
+    }
+
+    // Inserta un cliente nuevo. Devuelve true si se ha insertado
+    public function insertarCliente(Cliente $cli): bool {
+        $stmt = $this->dbh->prepare("insert into clientes
+                                     (nombre, tipo, nif, email, telefono, direccion)
+                                     values
+                                     (:nombre, :tipo, :nif, :email, :telefono, :direccion)");
+        $stmt->bindValue(":nombre", $cli->nombre);
+        $stmt->bindValue(":tipo", $cli->tipo);
+        $stmt->bindValue(":nif", $cli->nif);
+        $stmt->bindValue(":email", $cli->email);
+        $stmt->bindValue(":telefono", $cli->telefono);
+        $stmt->bindValue(":direccion", $cli->direccion);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Modifica un cliente. Devuelve true si la consulta se ha ejecutado bien
+    public function modificarCliente(Cliente $cli): bool {
+        $stmt = $this->dbh->prepare("update clientes set
+                                        nombre = :nombre,
+                                        tipo = :tipo,
+                                        nif = :nif,
+                                        email = :email,
+                                        telefono = :telefono,
+                                        direccion = :direccion
+                                     where id_cliente = :id_cliente");
+        $stmt->bindValue(":nombre", $cli->nombre);
+        $stmt->bindValue(":tipo", $cli->tipo);
+        $stmt->bindValue(":nif", $cli->nif);
+        $stmt->bindValue(":email", $cli->email);
+        $stmt->bindValue(":telefono", $cli->telefono);
+        $stmt->bindValue(":direccion", $cli->direccion);
+        $stmt->bindValue(":id_cliente", $cli->id_cliente);
+        return $stmt->execute();
+    }
+
+    // Borra un cliente. Devuelve true si se ha borrado
+    public function borrarCliente(int $id_cliente): bool {
+        $stmt = $this->dbh->prepare("delete from clientes where id_cliente = :id_cliente");
+        $stmt->bindValue(":id_cliente", $id_cliente);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Presupuestos de un cliente, del más reciente al más antiguo
+    public function getPresupuestosCliente(int $id_cliente): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select * from presupuestos
+                                     where id_cliente = :id_cliente
+                                     order by fecha desc, id_presupuesto desc");
+        $stmt->bindValue(":id_cliente", $id_cliente);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Presupuesto');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
     }
 
 }

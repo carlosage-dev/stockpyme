@@ -141,3 +141,28 @@ tr.fila-aviso td { background: var(--amarillo-suave); }
 .valor-antes { text-decoration: line-through; color: #999; }
 .valor-despues { color: var(--verde); }
 .valor-igual { color: #999; }
+
+/* ---------- CLIENTES ---------- */
+.etiqueta-empresa, .etiqueta-particular, .estado {
+    display: inline-block; padding: 2px 9px; border-radius: 12px; font-size: 12px; white-space: nowrap; font-weight: normal; vertical-align: middle;
+}
+.etiqueta-empresa { background: var(--azul-suave); color: var(--azul); }
+.etiqueta-particular { background: #f3e8fd; color: #6b3fa0; }
+.enlace-fuerte { font-weight: bold; text-decoration: none; }
+.enlace-fuerte:hover { text-decoration: underline; }
+.opciones-radio { display: flex; gap: 25px; margin-top: 6px; }
+.opciones-radio label { margin-top: 0; font-weight: normal; cursor: pointer; }
+.miga { margin: 0 0 10px; font-size: 14px; }
+.miga a { text-decoration: none; }
+.botones-titulo { display: flex; gap: 10px; }
+
+/* Ficha: etiqueta a la izquierda y valor a la derecha */
+.datos-ficha { display: grid; grid-template-columns: 160px 1fr; gap: 10px 20px; background: #f8fafc; border: 1px solid var(--gris-borde); border-radius: var(--radio); padding: 20px; margin: 0 0 20px; }
+.datos-ficha dt { font-weight: bold; color: var(--gris-texto); }
+.datos-ficha dd { margin: 0; }
+
+/* Estados de presupuestos y pedidos */
+.estado-borrador { background: #e2e8f0; color: #475569; }
+.estado-enviado { background: var(--azul-suave); color: var(--azul); }
+.estado-aceptado { background: var(--verde-suave); color: var(--verde); font-weight: bold; }
+.estado-rechazado { background: var(--rojo-suave); color: var(--rojo-oscuro); }
