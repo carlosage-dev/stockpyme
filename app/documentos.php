@@ -44,6 +44,64 @@ function copiarClienteAlBorrador(array &$borrador, Cliente $cli){
     $borrador['registrar_cliente'] = false;
 }
 
+// Carga en un borrador un documento ya guardado (para editarlo)
+//   $doc: el Presupuesto (cabecera)   $lineas: sus líneas (arrays de la BD)
+function cargarBorrador($doc, array $lineas): array {
+    $borrador = nuevoBorrador();
+    $borrador['id_cliente'] = $doc->id_cliente;
+    $borrador['cliente_nombre'] = $doc->cliente_nombre;
+    $borrador['cliente_nif'] = ($doc->cliente_nif == null) ? "" : $doc->cliente_nif;
+    $borrador['cliente_direccion'] = ($doc->cliente_direccion == null) ? "" : $doc->cliente_direccion;
+    $borrador['cliente_email'] = ($doc->cliente_email == null) ? "" : $doc->cliente_email;
+    $borrador['cliente_telefono'] = ($doc->cliente_telefono == null) ? "" : $doc->cliente_telefono;
+    $borrador['fecha'] = $doc->fecha;
+    $borrador['validez_dias'] = (string) $doc->validez_dias;
+    $borrador['condiciones'] = ($doc->condiciones == null) ? "" : $doc->condiciones;
+
+    foreach ($lineas as $linea){
+        $esObservacion = ($linea['tipo'] == "observacion");
+        // La BD devuelve los DECIMAL como "2.00": (float) quita los ceros que sobran -> "2"
+        $borrador['lineas'][] = [
+            "tipo" => $linea['tipo'],
+            "id_producto" => $linea['id_producto'],
+            "codigo" => $linea['codigo'],
+            "descripcion" => $linea['descripcion'],
+            "cantidad" => $esObservacion ? null : (string) (float) $linea['cantidad'],
+            "precio_unitario" => $esObservacion ? null : $linea['precio_unitario'],
+            "descuento" => (string) (float) $linea['descuento'],
+            "iva" => $linea['iva']
+        ];
+    }
+    return $borrador;
+}
+
+// Si el cliente no está registrado y se marcó la casilla, prepara el Cliente para darlo de alta
+// Si no, devuelve null
+function clienteNuevoDesdeBorrador(array $borrador){
+    if ($borrador['id_cliente'] != null || !$borrador['registrar_cliente']){
+        return null;
+    }
+    $cli = new Cliente();
+    $cli->nombre = $borrador['cliente_nombre'];
+    $cli->tipo = $borrador['cliente_tipo'];
+    $cli->nif = ($borrador['cliente_nif'] == "") ? null : $borrador['cliente_nif'];
+    $cli->email = ($borrador['cliente_email'] == "") ? null : $borrador['cliente_email'];
+    $cli->telefono = ($borrador['cliente_telefono'] == "") ? null : $borrador['cliente_telefono'];
+    $cli->direccion = ($borrador['cliente_direccion'] == "") ? null : $borrador['cliente_direccion'];
+    return $cli;
+}
+
+// Campos de "añadir" del editor (cliente, producto, línea libre, observación)
+// Vacíos normalmente; si hubo un error, con lo que se había escrito para no perderlo
+function camposNuevos(array $post = []): array {
+    $campos = ["buscar_cliente" => "", "producto" => "", "cantidad_producto" => "1",
+               "libre_descripcion" => "", "libre_cantidad" => "", "libre_precio" => "", "observacion" => ""];
+    foreach ($campos as $campo => $valor){
+        $campos[$campo] = trim($post[$campo] ?? $valor);
+    }
+    return $campos;
+}
+
 // "12,5" -> "12.5" (aceptamos coma o punto decimal)
 function normalizarNumero(string $texto): string {
     return str_replace(",", ".", trim($texto));

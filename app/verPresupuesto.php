@@ -30,6 +30,15 @@ $mensaje = "";
 if (isset($_GET['nuevo'])){
     $mensaje = "Presupuesto " . $pre->numero . " guardado correctamente";
 }
+if (isset($_GET['editado'])){
+    $mensaje = "Cambios guardados correctamente";
+}
+if (isset($_GET['estado'])){
+    $mensaje = "Estado cambiado a \"" . $pre->estado . "\"";
+}
+
+// ¿Hay cambios a medias sin guardar de este presupuesto?
+$hayCambiosSinGuardar = isset($_SESSION["borrador_presupuesto_" . $id_presupuesto]) && !$pre->estaCerrado();
 
 $titulo = "Presupuesto " . $pre->numero;
 include "vistas/verPresupuesto.php";

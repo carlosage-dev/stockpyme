@@ -1,8 +1,13 @@
 <?php include __DIR__ . "/cabecera.php"; ?>
 
 <div class="titulo-pagina">
-    <h2>Nuevo presupuesto <span class="estado estado-borrador">Sin guardar</span></h2>
-    <a href="presupuestos.php">← Volver a presupuestos</a>
+    <?php if ($modoEdicion): ?>
+        <h2>Editar presupuesto <span class="codigo"><?= htmlspecialchars($pre->numero) ?></span> <span class="estado estado-borrador">Cambios sin guardar</span></h2>
+        <a href="verPresupuesto.php?id=<?= $pre->id_presupuesto ?>">← Volver al presupuesto</a>
+    <?php else: ?>
+        <h2>Nuevo presupuesto <span class="estado estado-borrador">Sin guardar</span></h2>
+        <a href="presupuestos.php">← Volver a presupuestos</a>
+    <?php endif; ?>
 </div>
 
 <?php if (count($errores) > 0): ?>
@@ -203,8 +208,13 @@
     </section>
 
     <div class="botones barra-guardar">
-        <button type="submit" name="accion" value="guardar" class="boton boton-grande">💾 Guardar presupuesto</button>
-        <button type="submit" name="accion" value="descartar" class="boton-secundario enlace-peligro">Descartar este presupuesto</button>
+        <?php if ($modoEdicion): ?>
+            <button type="submit" name="accion" value="guardar" class="boton boton-grande">💾 Guardar cambios</button>
+            <button type="submit" name="accion" value="descartar" class="boton-secundario enlace-peligro">Cancelar cambios</button>
+        <?php else: ?>
+            <button type="submit" name="accion" value="guardar" class="boton boton-grande">💾 Guardar presupuesto</button>
+            <button type="submit" name="accion" value="descartar" class="boton-secundario enlace-peligro">Descartar este presupuesto</button>
+        <?php endif; ?>
     </div>
 </form>
 

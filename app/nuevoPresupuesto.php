@@ -25,9 +25,8 @@ if (isset($_GET['cliente']) && ctype_digit($_GET['cliente'])){
     exit();
 }
 
-// Lo que se escribió en los campos de "añadir" (solo se rellena si hubo un error, para no perderlo)
-$nuevo = ["buscar_cliente" => "", "producto" => "", "cantidad_producto" => "1",
-          "libre_descripcion" => "", "libre_cantidad" => "", "libre_precio" => "", "observacion" => ""];
+// Lo que se escribe en los campos de "añadir" (vacíos; si hay un error se rellenan para no perderlo)
+$nuevo = camposNuevos();
 
 if ($_SERVER['REQUEST_METHOD'] == "POST"){
 
@@ -48,17 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
         $errores = validarBorrador($borrador, $ac);
 
         if (count($errores) == 0){
-            // ¿Hay que dar de alta al cliente?
-            $clienteNuevo = null;
-            if ($borrador['id_cliente'] == null && $borrador['registrar_cliente']){
-                $clienteNuevo = new Cliente();
-                $clienteNuevo->nombre = $borrador['cliente_nombre'];
-                $clienteNuevo->tipo = $borrador['cliente_tipo'];
-                $clienteNuevo->nif = ($borrador['cliente_nif'] == "") ? null : $borrador['cliente_nif'];
-                $clienteNuevo->email = ($borrador['cliente_email'] == "") ? null : $borrador['cliente_email'];
-                $clienteNuevo->telefono = ($borrador['cliente_telefono'] == "") ? null : $borrador['cliente_telefono'];
-                $clienteNuevo->direccion = ($borrador['cliente_direccion'] == "") ? null : $borrador['cliente_direccion'];
-            }
+            // ¿Hay que dar de alta al cliente? (null si no)
+            $clienteNuevo = clienteNuevoDesdeBorrador($borrador);
 
             $totales = calcularTotales($borrador['lineas']);
             $id_presupuesto = $ac->insertarPresupuesto($borrador, $totales['total'], $_SESSION['id_usuario'], $clienteNuevo);
@@ -87,9 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
     }
 
     // Hubo errores: conservo lo que se había escrito en los campos de "añadir"
-    foreach ($nuevo as $campo => $valor){
-        $nuevo[$campo] = trim($_POST[$campo] ?? $valor);
-    }
+    $nuevo = camposNuevos($_POST);
 }
 
 // Datos para la vista
@@ -97,5 +85,6 @@ $tclientes = $ac->buscarClientes("", "");
 $tproductos = $ac->getProductos();
 $totales = calcularTotales($borrador['lineas']);
 
+$modoEdicion = false;
 $titulo = "Nuevo presupuesto";
 include "vistas/editorPresupuesto.php";

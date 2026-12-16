@@ -36,6 +36,12 @@ class Presupuesto {
 
     private $fecha_creacion;
 
+    // No son columnas de presupuestos: vienen del LEFT JOIN con pedidos_cliente
+    // (si el presupuesto ya se ha enviado a pedido; si no, son null)
+    private $id_pedido_cliente;
+
+    private $numero_pedido;
+
     public function __get($name){
         if (property_exists($this,$name)){
             return $this->$name;
@@ -53,6 +59,21 @@ class Presupuesto {
     // Un presupuesto aceptado o rechazado ya no se puede modificar
     public function estaCerrado(): bool {
         return $this->estado == "aceptado" || $this->estado == "rechazado";
+    }
+
+    // true si ya se ha enviado a pedido
+    public function tienePedido(): bool {
+        return $this->id_pedido_cliente != null;
+    }
+
+    // Fecha hasta la que es válido, en formato AAAA-MM-DD
+    public function fechaValidez(): string {
+        return date("Y-m-d", strtotime($this->fecha . " +" . $this->validez_dias . " days"));
+    }
+
+    // true si sigue pendiente (borrador o enviado) y ya ha pasado su validez
+    public function haCaducado(): bool {
+        return ($this->estado == "borrador" || $this->estado == "enviado") && $this->fechaValidez() < date("Y-m-d");
     }
 
 }

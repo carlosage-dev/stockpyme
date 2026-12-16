@@ -664,10 +664,35 @@ class AccesoDatos {
 
     // ===================== PRESUPUESTOS =====================
 
-    // Todos los presupuestos, del más nuevo al más antiguo
-    public function getPresupuestos(): array {
+    // Busca presupuestos por número, cliente o NIF, y por estado ("" = todos)
+    // El LEFT JOIN con pedidos_cliente dice si cada presupuesto ya se ha enviado a pedido
+    public function buscarPresupuestos(string $texto, string $estado): array {
         $tablaresu = [];
-        $stmt = $this->dbh->prepare("select * from presupuestos order by anio desc, secuencia desc");
+        $sql = "select p.*, pc.id_pedido_cliente, pc.numero as numero_pedido
+                from presupuestos p
+                left join pedidos_cliente pc on pc.id_presupuesto = p.id_presupuesto
+                where 1 = 1";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " and (p.numero like :texto1 or p.cliente_nombre like :texto2 or p.cliente_nif like :texto3)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+        }
+
+        if ($estado != ""){
+            $sql .= " and p.estado = :estado";
+            $parametros[":estado"] = $estado;
+        }
+
+        $sql .= " order by p.anio desc, p.secuencia desc";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
         $stmt->setFetchMode(PDO::FETCH_CLASS, 'Presupuesto');
         if ($stmt->execute()){
             $tablaresu = $stmt->fetchAll();
@@ -675,10 +700,41 @@ class AccesoDatos {
         return $tablaresu;
     }
 
-    // Devuelve un presupuesto por su id, o false si no existe
+    // Cuántos presupuestos hay de cada estado (para las pestañas), con la búsqueda aplicada
+    // Devuelve: ["borrador" => 2, "enviado" => 1, "aceptado" => 0, "rechazado" => 0]
+    public function contarPresupuestosPorEstado(string $texto): array {
+        $totales = ["borrador" => 0, "enviado" => 0, "aceptado" => 0, "rechazado" => 0];
+        $sql = "select estado, count(*) as total from presupuestos";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " where (numero like :texto1 or cliente_nombre like :texto2 or cliente_nif like :texto3)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+        }
+
+        $sql .= " group by estado";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila){
+            $totales[$fila['estado']] = $fila['total'];
+        }
+        return $totales;
+    }
+
+    // Devuelve un presupuesto por su id (con su pedido, si lo tiene), o false si no existe
     public function getPresupuesto(int $id_presupuesto){
         $pre = false;
-        $stmt = $this->dbh->prepare("select * from presupuestos where id_presupuesto = :id_presupuesto");
+        $stmt = $this->dbh->prepare("select p.*, pc.id_pedido_cliente, pc.numero as numero_pedido
+                                     from presupuestos p
+                                     left join pedidos_cliente pc on pc.id_presupuesto = p.id_presupuesto
+                                     where p.id_presupuesto = :id_presupuesto");
         $stmt->bindValue(":id_presupuesto", $id_presupuesto);
         $stmt->setFetchMode(PDO::FETCH_CLASS, 'Presupuesto');
         if ($stmt->execute()){
@@ -760,6 +816,93 @@ class AccesoDatos {
             $this->dbh->rollBack();
             return false;
         }
+    }
+
+    // Guarda los cambios de un presupuesto EXISTENTE, en una TRANSACCIÓN:
+    //   1. (opcional) da de alta al cliente
+    //   2. actualiza la cabecera (el número y el estado NO cambian)
+    //   3. borra sus líneas y las vuelve a insertar en el orden nuevo
+    //      (más sencillo que averiguar cuáles se han cambiado, movido o quitado)
+    // Solo se puede si está en borrador o enviado: el "and estado in (...)" lo asegura
+    public function actualizarPresupuesto(int $id_presupuesto, array $borrador, float $total, $clienteNuevo = null): bool {
+        try {
+            $this->dbh->beginTransaction();
+
+            $id_cliente = $borrador['id_cliente'];
+            if ($clienteNuevo != null){
+                $this->insertarCliente($clienteNuevo);
+                $id_cliente = $this->dbh->lastInsertId();
+            }
+
+            $stmt = $this->dbh->prepare("update presupuestos set
+                    fecha = :fecha,
+                    validez_dias = :validez_dias,
+                    id_cliente = :id_cliente,
+                    cliente_nombre = :cliente_nombre,
+                    cliente_nif = :cliente_nif,
+                    cliente_direccion = :cliente_direccion,
+                    cliente_email = :cliente_email,
+                    cliente_telefono = :cliente_telefono,
+                    condiciones = :condiciones,
+                    total = :total
+                where id_presupuesto = :id_presupuesto and estado in ('borrador', 'enviado')");
+            $stmt->bindValue(":fecha", $borrador['fecha']);
+            $stmt->bindValue(":validez_dias", $borrador['validez_dias']);
+            $stmt->bindValue(":id_cliente", $id_cliente);
+            $stmt->bindValue(":cliente_nombre", $borrador['cliente_nombre']);
+            $stmt->bindValue(":cliente_nif", $borrador['cliente_nif'] == "" ? null : $borrador['cliente_nif']);
+            $stmt->bindValue(":cliente_direccion", $borrador['cliente_direccion'] == "" ? null : $borrador['cliente_direccion']);
+            $stmt->bindValue(":cliente_email", $borrador['cliente_email'] == "" ? null : $borrador['cliente_email']);
+            $stmt->bindValue(":cliente_telefono", $borrador['cliente_telefono'] == "" ? null : $borrador['cliente_telefono']);
+            $stmt->bindValue(":condiciones", $borrador['condiciones'] == "" ? null : $borrador['condiciones']);
+            $stmt->bindValue(":total", $total);
+            $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+            $stmt->execute();
+
+            // Si no se ha actualizado ninguna fila es que ya no se puede editar (aceptado o rechazado)
+            if ($stmt->rowCount() == 0 && !$this->presupuestoEditable($id_presupuesto)){
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            $stmt = $this->dbh->prepare("delete from lineas_presupuesto where id_presupuesto = :id_presupuesto");
+            $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+            $stmt->execute();
+
+            $this->insertarLineas("lineas_presupuesto", "id_presupuesto", $id_presupuesto, $borrador['lineas']);
+
+            $this->dbh->commit();
+            return true;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // true si el presupuesto existe y está en borrador o enviado
+    private function presupuestoEditable(int $id_presupuesto): bool {
+        $stmt = $this->dbh->prepare("select count(*) from presupuestos
+                                     where id_presupuesto = :id_presupuesto and estado in ('borrador', 'enviado')");
+        $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+        $stmt->execute();
+        return $stmt->fetchColumn() > 0;
+    }
+
+    // Cambia el estado de un presupuesto. Devuelve true si se ha ejecutado bien
+    public function cambiarEstadoPresupuesto(int $id_presupuesto, string $estado): bool {
+        $stmt = $this->dbh->prepare("update presupuestos set estado = :estado where id_presupuesto = :id_presupuesto");
+        $stmt->bindValue(":estado", $estado);
+        $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+        return $stmt->execute();
+    }
+
+    // Borra un presupuesto (sus líneas se borran solas por el ON DELETE CASCADE)
+    public function borrarPresupuesto(int $id_presupuesto): bool {
+        $stmt = $this->dbh->prepare("delete from presupuestos where id_presupuesto = :id_presupuesto");
+        $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
     }
 
     // Inserta las líneas de un documento con su orden (1, 2, 3...)

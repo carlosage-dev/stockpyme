@@ -219,3 +219,11 @@ tr.fila-observacion td { background: var(--amarillo-suave); font-style: italic; 
 .datos-documento { margin: 0; }
 .condiciones { margin-top: 20px; background: #f8fafc; border-radius: var(--radio); padding: 15px 20px; }
 .aviso-borrador { display: flex; justify-content: space-between; align-items: center; background: var(--amarillo-suave); border: 1px solid #f0d98c; border-radius: var(--radio); padding: 12px 18px; margin-bottom: 15px; }
+
+/* ---------- PRESUPUESTOS: ESTADOS ---------- */
+.barra-estado { display: flex; align-items: center; background: #f8fafc; border: 1px solid var(--gris-borde); border-radius: var(--radio); padding: 10px 15px; margin-bottom: 20px; font-size: 14px; }
+.barra-estado form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.boton-estado { border: 1px solid transparent; border-radius: 14px; padding: 5px 12px; cursor: pointer; font-size: 13px; }
+.boton-estado:hover { border-color: var(--azul-claro); }
+/* Que los números de documento (PTTO-0001/2026) y los importes no se partan en dos líneas */
+.codigo, td.numero { white-space: nowrap; }

@@ -6,12 +6,48 @@
     <h2>
         Presupuesto <span class="codigo"><?= htmlspecialchars($pre->numero) ?></span>
         <span class="estado estado-<?= $pre->estado ?>"><?= ucfirst($pre->estado) ?></span>
+        <?php if ($pre->haCaducado()): ?>
+            <span class="aviso">Caducado</span>
+        <?php endif; ?>
     </h2>
+    <div class="botones-titulo">
+        <?php if (!$pre->estaCerrado()): ?>
+            <a href="editarPresupuesto.php?id=<?= $pre->id_presupuesto ?>&cargar=1" class="boton">✏️ Editar</a>
+        <?php endif; ?>
+        <?php if (!$pre->tienePedido()): ?>
+            <a href="borrarPresupuesto.php?id=<?= $pre->id_presupuesto ?>" class="boton boton-peligro">Borrar</a>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php if ($mensaje != ""): ?>
     <div class="ok"><?= htmlspecialchars($mensaje) ?></div>
 <?php endif; ?>
+
+<?php if ($hayCambiosSinGuardar): ?>
+    <div class="aviso-borrador">
+        📝 Tienes cambios sin guardar en este presupuesto.
+        <a href="editarPresupuesto.php?id=<?= $pre->id_presupuesto ?>" class="boton">Seguir editando</a>
+    </div>
+<?php endif; ?>
+
+<!-- ESTADO: un formulario con un botón por cada estado al que se puede pasar -->
+<div class="barra-estado">
+    <?php if ($pre->tienePedido()): ?>
+        ✅ Aceptado y enviado a pedido: <strong class="codigo"><?= htmlspecialchars($pre->numero_pedido) ?></strong>
+    <?php else: ?>
+        <form method="post" action="cambiarEstadoPresupuesto.php">
+            <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
+            <input type="hidden" name="id_presupuesto" value="<?= $pre->id_presupuesto ?>">
+            <span>Cambiar estado a:</span>
+            <?php foreach (["borrador" => "📝 Borrador", "enviado" => "📨 Enviado", "aceptado" => "✅ Aceptado", "rechazado" => "❌ Rechazado"] as $valor => $texto): ?>
+                <?php if ($valor != $pre->estado): ?>
+                    <button type="submit" name="estado" value="<?= $valor ?>" class="boton-estado estado-<?= $valor ?>"><?= $texto ?></button>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </form>
+    <?php endif; ?>
+</div>
 
 <!-- CABECERA: cliente y datos del documento -->
 <div class="cabecera-documento">
@@ -33,7 +69,7 @@
         <dt>Fecha</dt>
         <dd><?= date("d/m/Y", strtotime($pre->fecha)) ?></dd>
         <dt>Válido hasta</dt>
-        <dd><?= date("d/m/Y", strtotime($pre->fecha . " +" . $pre->validez_dias . " days")) ?> (<?= $pre->validez_dias ?> días)</dd>
+        <dd><?= date("d/m/Y", strtotime($pre->fechaValidez())) ?> (<?= $pre->validez_dias ?> días)</dd>
         <dt>Creado</dt>
         <dd><?= date("d/m/Y H:i", strtotime($pre->fecha_creacion)) ?></dd>
     </dl>
