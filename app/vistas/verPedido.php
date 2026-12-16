@@ -8,6 +8,9 @@
         <span class="estado estado-<?= $ped->estado ?>"><?= ucfirst($ped->estado) ?></span>
     </h2>
     <div class="botones-titulo">
+        <!-- PDF: target="_blank" lo abre en una pestaña nueva -->
+        <a href="pdfDocumento.php?tipo=pedido&id=<?= $ped->id_pedido_cliente ?>" target="_blank" class="boton boton-claro">📄 Ver PDF</a>
+        <a href="pdfDocumento.php?tipo=pedido&id=<?= $ped->id_pedido_cliente ?>&descargar=1" class="boton boton-claro">⬇ Descargar</a>
         <?php if ($ped->estaPendiente()): ?>
             <a href="editarPedido.php?id=<?= $ped->id_pedido_cliente ?>&cargar=1" class="boton">✏️ Editar</a>
             <a href="borrarPedido.php?id=<?= $ped->id_pedido_cliente ?>" class="boton boton-peligro">Borrar</a>

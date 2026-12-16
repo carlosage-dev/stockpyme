@@ -86,6 +86,7 @@
                 <td class="numero"><strong><?= euros($pre->total) ?></strong></td>
                 <td class="acciones">
                     <a href="verPresupuesto.php?id=<?= $pre->id_presupuesto ?>">Ver</a>
+                    <a href="pdfDocumento.php?tipo=presupuesto&id=<?= $pre->id_presupuesto ?>" target="_blank">PDF</a>
                     <?php if (!$pre->estaCerrado()): ?>
                         <a href="editarPresupuesto.php?id=<?= $pre->id_presupuesto ?>&cargar=1">Editar</a>
                     <?php endif; ?>

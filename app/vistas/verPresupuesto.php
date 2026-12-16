@@ -23,6 +23,9 @@
             <button type="button" class="boton" disabled
                     title="<?= $pre->tienePedido() ? 'Ya se ha enviado a pedido' : 'Solo se pueden enviar a pedido los presupuestos aceptados' ?>">📦 Enviar a pedido</button>
         <?php endif; ?>
+        <!-- PDF: target="_blank" lo abre en una pestaña nueva -->
+        <a href="pdfDocumento.php?tipo=presupuesto&id=<?= $pre->id_presupuesto ?>" target="_blank" class="boton boton-claro">📄 Ver PDF</a>
+        <a href="pdfDocumento.php?tipo=presupuesto&id=<?= $pre->id_presupuesto ?>&descargar=1" class="boton boton-claro">⬇ Descargar</a>
         <?php if (!$pre->estaCerrado()): ?>
             <a href="editarPresupuesto.php?id=<?= $pre->id_presupuesto ?>&cargar=1" class="boton">✏️ Editar</a>
         <?php endif; ?>

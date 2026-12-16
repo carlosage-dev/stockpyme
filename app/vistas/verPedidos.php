@@ -81,6 +81,7 @@
                 <td class="numero"><strong><?= euros($ped->total) ?></strong></td>
                 <td class="acciones">
                     <a href="verPedido.php?id=<?= $ped->id_pedido_cliente ?>">Ver</a>
+                    <a href="pdfDocumento.php?tipo=pedido&id=<?= $ped->id_pedido_cliente ?>" target="_blank">PDF</a>
                     <?php if ($ped->estaPendiente()): ?>
                         <a href="editarPedido.php?id=<?= $ped->id_pedido_cliente ?>&cargar=1">Editar</a>
                     <?php endif; ?>

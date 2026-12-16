@@ -238,3 +238,8 @@ tr.fila-observacion td { background: var(--amarillo-suave); font-style: italic; 
 .boton-exito:hover { background: #17722f; }
 /* Un formulario de un solo botón que se queda en la misma fila que los enlaces */
 .form-en-linea { display: inline; margin: 0; }
+
+/* ---------- PDF ---------- */
+/* Botón blanco con borde, para acciones secundarias (Ver PDF, descargar) */
+.boton-claro { background: white; color: var(--azul); border: 1px solid var(--azul); padding: 8px 17px; }   /* 1px menos de padding por el borde */
+.boton-claro:hover { background: var(--azul-suave); }
