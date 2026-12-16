@@ -61,6 +61,85 @@ class AccesoDatos {
         return $tablaresu;
     }
 
+    // Busca productos por texto (en código o nombre) y/o categoría
+    //   $categoria -> id de la categoría, "sin" (sin categoría) o "" (todas)
+    public function buscarProductos(string $texto, string $categoria): array {
+        $tablaresu = [];
+        $sql = "select p.*, c.nombre as categoria
+                from productos p
+                left join categorias c on p.id_categoria = c.id_categoria
+                where 1 = 1";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " and (p.codigo like :texto1 or p.nombre like :texto2)";
+            $parametros[":texto1"] = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto2"] = "%" . $this->escaparLike($texto) . "%";
+        }
+
+        if ($categoria == "sin"){
+            $sql .= " and p.id_categoria is null";
+        } else if ($categoria != ""){
+            $sql .= " and p.id_categoria = :id_categoria";
+            $parametros[":id_categoria"] = $categoria;
+        }
+
+        $sql .= " order by p.codigo";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Producto');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Devuelve las categorías con cuántos productos tiene cada una
+    // Si hay texto de búsqueda, cuenta solo los productos que coinciden
+    public function getCategoriasConTotal(string $texto): array {
+        $tablaresu = [];
+        $sql = "select c.id_categoria, c.nombre, count(p.id_producto) as total
+                from categorias c
+                left join productos p on p.id_categoria = c.id_categoria";
+
+        // La condición va en el ON (no en un WHERE) para que salgan también
+        // las categorías con 0 productos que coinciden
+        if ($texto != ""){
+            $sql .= " and (p.codigo like :texto1 or p.nombre like :texto2)";
+        }
+        $sql .= " group by c.id_categoria, c.nombre order by c.nombre";
+
+        $stmt = $this->dbh->prepare($sql);
+        if ($texto != ""){
+            $stmt->bindValue(":texto1", "%" . $this->escaparLike($texto) . "%");
+            $stmt->bindValue(":texto2", "%" . $this->escaparLike($texto) . "%");
+        }
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Categoria');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Cuántos productos hay (todos o sin categoría) que coinciden con la búsqueda
+    // Reutiliza buscarProductos: cuenta las filas que devuelve
+    public function contarProductos(string $texto): int {
+        return count($this->buscarProductos($texto, ""));
+    }
+
+    public function contarSinCategoria(string $texto): int {
+        return count($this->buscarProductos($texto, "sin"));
+    }
+
+    // En LIKE, % y _ son comodines. Si el usuario los escribe, los "escapamos"
+    // para que se busquen como texto normal: "50%" busca "50%" de verdad
+    private function escaparLike(string $texto): string {
+        return addcslashes($texto, '%_\\');
+    }
+
     // Devuelve true si ya existe OTRO producto con ese código
     // $id_excluir sirve al editar: no compara el producto consigo mismo
     public function existeCodigo(string $codigo, int $id_excluir = 0): bool {
@@ -146,15 +225,50 @@ class AccesoDatos {
         return $stmt->rowCount() === 1;
     }
 
-    // Devuelve los últimos movimientos con el código y nombre del producto
-    public function getMovimientos(): array {
+    // Busca movimientos con filtros (todos opcionales: "" = sin filtro)
+    //   $texto     -> parte del código o del nombre del producto
+    //   $categoria -> id de la categoría, "sin" (sin categoría) o ""
+    //   $desde, $hasta -> fechas "AAAA-MM-DD" (los dos días incluidos)
+    // Sin filtros devuelve los 20 últimos; con filtros, hasta 500
+    public function buscarMovimientos(string $texto, string $categoria, string $desde, string $hasta): array {
         $tablaresu = [];
-        $stmt = $this->dbh->prepare("select m.*, p.codigo, p.nombre, u.nombre as usuario
-                                     from movimientos m
-                                     join productos p on m.id_producto = p.id_producto
-                                     left join usuarios u on m.id_usuario = u.id_usuario
-                                     order by m.fecha desc, m.id_movimiento desc
-                                     limit 20");
+        $sql = "select m.*, p.codigo, p.nombre, u.nombre as usuario
+                from movimientos m
+                join productos p on m.id_producto = p.id_producto
+                left join usuarios u on m.id_usuario = u.id_usuario
+                where 1 = 1";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " and (p.codigo like :texto1 or p.nombre like :texto2)";
+            $parametros[":texto1"] = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto2"] = "%" . $this->escaparLike($texto) . "%";
+        }
+
+        if ($categoria == "sin"){
+            $sql .= " and p.id_categoria is null";
+        } else if ($categoria != ""){
+            $sql .= " and p.id_categoria = :id_categoria";
+            $parametros[":id_categoria"] = $categoria;
+        }
+
+        if ($desde != ""){
+            $sql .= " and m.fecha >= :desde";
+            $parametros[":desde"] = $desde . " 00:00:00";
+        }
+
+        if ($hasta != ""){
+            $sql .= " and m.fecha <= :hasta";
+            $parametros[":hasta"] = $hasta . " 23:59:59";
+        }
+
+        $hayFiltros = ($texto != "" || $categoria != "" || $desde != "" || $hasta != "");
+        $sql .= " order by m.fecha desc, m.id_movimiento desc limit " . ($hayFiltros ? 500 : 20);
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
         $stmt->setFetchMode(PDO::FETCH_CLASS, 'Movimiento');
         if ($stmt->execute()){
             $tablaresu = $stmt->fetchAll();

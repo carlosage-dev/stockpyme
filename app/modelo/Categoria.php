@@ -5,6 +5,9 @@ class Categoria {
 
     private $nombre;
 
+    // No es una columna de categorias: es el COUNT de productos (getCategoriasConTotal)
+    private $total;
+
     public function __get($name){
         if (property_exists($this,$name)){
             return $this->$name;
