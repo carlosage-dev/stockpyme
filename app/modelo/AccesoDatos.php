@@ -202,7 +202,7 @@ class AccesoDatos {
         return $stmt->execute();
     }
 
-    // Devuelve true si el producto tiene movimientos o líneas de presupuesto
+    // Devuelve true si el producto tiene movimientos, líneas de presupuesto o líneas de pedido
     public function tieneHistorial(int $id_producto): bool {
         $stmt = $this->dbh->prepare("select count(*) from movimientos where id_producto = :id_producto");
         $stmt->bindValue(":id_producto", $id_producto);
@@ -214,7 +214,12 @@ class AccesoDatos {
         $stmt->execute();
         $num_lineas = $stmt->fetchColumn();
 
-        return ($num_movimientos + $num_lineas) > 0;
+        $stmt = $this->dbh->prepare("select count(*) from lineas_pedido where id_producto = :id_producto");
+        $stmt->bindValue(":id_producto", $id_producto);
+        $stmt->execute();
+        $num_pedidos = $stmt->fetchColumn();
+
+        return ($num_movimientos + $num_lineas + $num_pedidos) > 0;
     }
 
     // Borra un producto. Devuelve true si se ha borrado

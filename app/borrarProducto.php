@@ -21,9 +21,9 @@ if (!$pro){
     exit();
 }
 
-// Si tiene movimientos o presupuestos no se borra, para no perder el historial
+// Si tiene movimientos, presupuestos o pedidos no se borra, para no perder el historial
 if ($ac->tieneHistorial($id_producto)){
-    $mensajeError = "NO SE PUEDE BORRAR " . $pro->codigo . " PORQUE TIENE MOVIMIENTOS O PRESUPUESTOS ASOCIADOS";
+    $mensajeError = "NO SE PUEDE BORRAR " . $pro->codigo . " PORQUE TIENE MOVIMIENTOS, PRESUPUESTOS O PEDIDOS ASOCIADOS";
     include "vistas/verError.php";
     exit();
 }

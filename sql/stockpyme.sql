@@ -22,20 +22,162 @@ CREATE TABLE categorias (
     nombre         VARCHAR(80) NOT NULL UNIQUE
 ) ENGINE=InnoDB;
 
+-- ---------- PROVEEDORES ----------
+CREATE TABLE proveedores (
+    id_proveedor   INT AUTO_INCREMENT PRIMARY KEY,
+    nombre         VARCHAR(150) NOT NULL,
+    cif            VARCHAR(15) NOT NULL UNIQUE,
+    contacto       VARCHAR(100) NULL,          -- persona con la que hablamos
+    email          VARCHAR(150) NULL,
+    telefono       VARCHAR(20) NULL,
+    direccion      VARCHAR(255) NULL,
+    fecha_alta     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 -- ---------- PRODUCTOS ----------
 CREATE TABLE productos (
     id_producto    INT AUTO_INCREMENT PRIMARY KEY,
     codigo         VARCHAR(30) NOT NULL UNIQUE,
     nombre         VARCHAR(150) NOT NULL,
     id_categoria   INT NULL,
+    id_proveedor   INT NULL,                   -- proveedor habitual (opcional)
     precio_compra  DECIMAL(10,2) NOT NULL DEFAULT 0,
     precio_venta   DECIMAL(10,2) NOT NULL DEFAULT 0,
     stock          INT NOT NULL DEFAULT 0,
     stock_minimo   INT NOT NULL DEFAULT 0,
     CONSTRAINT fk_productos_categoria
         FOREIGN KEY (id_categoria) REFERENCES categorias(id_categoria)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_productos_proveedor
+        FOREIGN KEY (id_proveedor) REFERENCES proveedores(id_proveedor)
         ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- ---------- CLIENTES (empresas y particulares) ----------
+CREATE TABLE clientes (
+    id_cliente     INT AUTO_INCREMENT PRIMARY KEY,
+    nombre         VARCHAR(150) NOT NULL,
+    tipo           ENUM('empresa','particular') NOT NULL DEFAULT 'empresa',
+    nif            VARCHAR(15) NULL UNIQUE,    -- opcional: UNIQUE admite varios NULL
+    email          VARCHAR(150) NULL,
+    telefono       VARCHAR(20) NULL,
+    direccion      VARCHAR(255) NULL,
+    fecha_alta     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ---------- PRESUPUESTOS (cabecera) ----------
+CREATE TABLE presupuestos (
+    id_presupuesto    INT AUTO_INCREMENT PRIMARY KEY,
+    anio              SMALLINT NOT NULL,             -- la numeración empieza en 1 cada año
+    secuencia         INT NOT NULL,                  -- 1, 2, 3... dentro de ese año
+    numero            VARCHAR(20) NOT NULL UNIQUE,   -- lo que se ve: PTTO-0001/2026
+    fecha             DATE NOT NULL,
+    validez_dias      INT NOT NULL DEFAULT 30,
+    estado            ENUM('borrador','enviado','aceptado','rechazado') NOT NULL DEFAULT 'borrador',
+    -- Cliente: enlace si está registrado + COPIA de sus datos (la "foto" del documento)
+    id_cliente        INT NULL,
+    cliente_nombre    VARCHAR(150) NOT NULL,
+    cliente_nif       VARCHAR(15) NULL,
+    cliente_direccion VARCHAR(255) NULL,
+    cliente_email     VARCHAR(150) NULL,
+    cliente_telefono  VARCHAR(20) NULL,
+    condiciones       TEXT NULL,                     -- forma de pago, plazo de entrega...
+    total             DECIMAL(10,2) NOT NULL DEFAULT 0,  -- con IVA, para los listados
+    id_usuario        INT NULL,                      -- quién lo hizo
+    fecha_creacion    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_presupuestos_numeracion UNIQUE (anio, secuencia),
+    CONSTRAINT fk_presupuestos_cliente
+        FOREIGN KEY (id_cliente) REFERENCES clientes(id_cliente)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_presupuestos_usuario
+        FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+        ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------- LÍNEAS DE PRESUPUESTO ----------
+CREATE TABLE lineas_presupuesto (
+    id_linea        INT AUTO_INCREMENT PRIMARY KEY,
+    id_presupuesto  INT NOT NULL,
+    orden           INT NOT NULL,                    -- posición en el documento: 1, 2, 3...
+    tipo            ENUM('producto','libre','observacion') NOT NULL,
+    id_producto     INT NULL,                        -- solo en las de tipo 'producto'
+    -- COPIA de los datos en el momento del presupuesto
+    codigo          VARCHAR(30) NULL,
+    descripcion     VARCHAR(255) NOT NULL,           -- producto, concepto libre o texto de la observación
+    cantidad        DECIMAL(10,2) NULL,              -- decimal para poder poner 2,5 h de mano de obra
+    precio_unitario DECIMAL(10,2) NULL,
+    descuento       DECIMAL(5,2) NOT NULL DEFAULT 0, -- en %
+    iva             DECIMAL(4,2) NOT NULL DEFAULT 21.00,
+    CONSTRAINT uq_lineas_presupuesto_orden UNIQUE (id_presupuesto, orden),
+    -- Las líneas que no son observación necesitan cantidad y precio.
+    -- Ojo: un CHECK que da NULL NO falla, por eso se pone IS NOT NULL de forma explícita
+    CONSTRAINT ck_lineas_presupuesto_importe
+        CHECK (tipo = 'observacion' OR (cantidad IS NOT NULL AND precio_unitario IS NOT NULL
+                                        AND cantidad > 0 AND precio_unitario >= 0)),
+    CONSTRAINT ck_lineas_presupuesto_descuento
+        CHECK (descuento BETWEEN 0 AND 100),
+    CONSTRAINT fk_lineas_presupuesto
+        FOREIGN KEY (id_presupuesto) REFERENCES presupuestos(id_presupuesto)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_lineas_presupuesto_producto
+        FOREIGN KEY (id_producto) REFERENCES productos(id_producto)
+        ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------- PEDIDOS A PROVEEDORES (cabecera) ----------
+CREATE TABLE pedidos (
+    id_pedido      INT AUTO_INCREMENT PRIMARY KEY,
+    anio           SMALLINT NOT NULL,
+    secuencia      INT NOT NULL,
+    numero         VARCHAR(20) NOT NULL UNIQUE,      -- PED-0001/2026
+    fecha          DATE NOT NULL,
+    estado         ENUM('borrador','enviado','parcial','recibido','cerrado','cancelado') NOT NULL DEFAULT 'borrador',
+    id_proveedor   INT NOT NULL,                     -- siempre a un proveedor registrado
+    condiciones    TEXT NULL,
+    total          DECIMAL(10,2) NOT NULL DEFAULT 0,
+    id_usuario     INT NULL,
+    fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_pedidos_numeracion UNIQUE (anio, secuencia),
+    CONSTRAINT fk_pedidos_proveedor
+        FOREIGN KEY (id_proveedor) REFERENCES proveedores(id_proveedor)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_pedidos_usuario
+        FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+        ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------- LÍNEAS DE PEDIDO ----------
+CREATE TABLE lineas_pedido (
+    id_linea          INT AUTO_INCREMENT PRIMARY KEY,
+    id_pedido         INT NOT NULL,
+    orden             INT NOT NULL,
+    tipo              ENUM('producto','observacion') NOT NULL,
+    id_producto       INT NULL,
+    codigo            VARCHAR(30) NULL,
+    descripcion       VARCHAR(255) NOT NULL,
+    cantidad          INT NULL,                      -- lo que pedimos (entero: va al stock)
+    cantidad_recibida INT NOT NULL DEFAULT 0,        -- lo que ha llegado hasta ahora
+    precio_unitario   DECIMAL(10,2) NULL,            -- precio de COMPRA
+    descuento         DECIMAL(5,2) NOT NULL DEFAULT 0,
+    iva               DECIMAL(4,2) NOT NULL DEFAULT 21.00,
+    CONSTRAINT uq_lineas_pedido_orden UNIQUE (id_pedido, orden),
+    -- Las líneas que no son observación necesitan cantidad y precio.
+    -- Ojo: un CHECK que da NULL NO falla, por eso se pone IS NOT NULL de forma explícita
+    CONSTRAINT ck_lineas_pedido_importe
+        CHECK (tipo = 'observacion' OR (cantidad IS NOT NULL AND precio_unitario IS NOT NULL
+                                        AND cantidad > 0 AND precio_unitario >= 0)),
+    CONSTRAINT ck_lineas_pedido_recibida
+        CHECK (cantidad_recibida >= 0 AND (cantidad IS NULL OR cantidad_recibida <= cantidad)),
+    CONSTRAINT ck_lineas_pedido_descuento
+        CHECK (descuento BETWEEN 0 AND 100),
+    CONSTRAINT fk_lineas_pedido
+        FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_lineas_pedido_producto
+        FOREIGN KEY (id_producto) REFERENCES productos(id_producto)
+        ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
 -- ---------- MOVIMIENTOS DE STOCK ----------
 CREATE TABLE movimientos (
     id_movimiento  INT AUTO_INCREMENT PRIMARY KEY,
@@ -45,51 +187,16 @@ CREATE TABLE movimientos (
     fecha          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     id_usuario     INT NULL,
     observaciones  VARCHAR(255) NULL,
+    id_pedido      INT NULL,                   -- si la entrada viene de recibir un pedido
     CONSTRAINT fk_movimientos_producto
         FOREIGN KEY (id_producto) REFERENCES productos(id_producto)
         ON DELETE RESTRICT,
     CONSTRAINT fk_movimientos_usuario
         FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_movimientos_pedido
+        FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido)
         ON DELETE SET NULL
-) ENGINE=InnoDB;
-
--- ---------- CLIENTES ----------
-CREATE TABLE clientes (
-    id_cliente     INT AUTO_INCREMENT PRIMARY KEY,
-    nombre         VARCHAR(150) NOT NULL,
-    nif            VARCHAR(15) NOT NULL UNIQUE,
-    email          VARCHAR(150) NULL,
-    telefono       VARCHAR(20) NULL,
-    direccion      VARCHAR(255) NULL
-) ENGINE=InnoDB;
-
--- ---------- PRESUPUESTOS (cabecera) ----------
-CREATE TABLE presupuestos (
-    id_presupuesto INT AUTO_INCREMENT PRIMARY KEY,
-    numero         VARCHAR(20) NOT NULL UNIQUE,
-    id_cliente     INT NOT NULL,
-    fecha          DATE NOT NULL,
-    estado         ENUM('borrador','enviado','aceptado','rechazado') NOT NULL DEFAULT 'borrador',
-    total          DECIMAL(10,2) NOT NULL DEFAULT 0,
-    CONSTRAINT fk_presupuestos_cliente
-        FOREIGN KEY (id_cliente) REFERENCES clientes(id_cliente)
-        ON DELETE RESTRICT
-) ENGINE=InnoDB;
-
--- ---------- LINEAS DE PRESUPUESTO ----------
-CREATE TABLE lineas_presupuesto (
-    id_linea        INT AUTO_INCREMENT PRIMARY KEY,
-    id_presupuesto  INT NOT NULL,
-    id_producto     INT NOT NULL,
-    cantidad        INT NOT NULL CHECK (cantidad > 0),
-    precio_unitario DECIMAL(10,2) NOT NULL,
-    iva             DECIMAL(4,2) NOT NULL DEFAULT 21.00,
-    CONSTRAINT fk_lineas_presupuesto
-        FOREIGN KEY (id_presupuesto) REFERENCES presupuestos(id_presupuesto)
-        ON DELETE CASCADE,
-    CONSTRAINT fk_lineas_producto
-        FOREIGN KEY (id_producto) REFERENCES productos(id_producto)
-        ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- ---------- REGISTRO DE IMPORTACIONES ----------
