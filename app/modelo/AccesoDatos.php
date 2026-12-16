@@ -662,4 +662,137 @@ class AccesoDatos {
         return $tablaresu;
     }
 
+    // ===================== PRESUPUESTOS =====================
+
+    // Todos los presupuestos, del más nuevo al más antiguo
+    public function getPresupuestos(): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select * from presupuestos order by anio desc, secuencia desc");
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Presupuesto');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Devuelve un presupuesto por su id, o false si no existe
+    public function getPresupuesto(int $id_presupuesto){
+        $pre = false;
+        $stmt = $this->dbh->prepare("select * from presupuestos where id_presupuesto = :id_presupuesto");
+        $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Presupuesto');
+        if ($stmt->execute()){
+            $pre = $stmt->fetch();
+        }
+        return $pre;
+    }
+
+    // Líneas de un presupuesto en su orden. Vienen como arrays (FETCH_ASSOC), igual que
+    // las del borrador de la sesión, para que las mismas funciones y vistas sirvan para las dos
+    public function getLineasPresupuesto(int $id_presupuesto): array {
+        $stmt = $this->dbh->prepare("select * from lineas_presupuesto
+                                     where id_presupuesto = :id_presupuesto
+                                     order by orden");
+        $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Guarda un presupuesto NUEVO a partir del borrador, todo en una TRANSACCIÓN:
+    //   1. (opcional) da de alta al cliente si se marcó "registrar cliente"
+    //   2. calcula el siguiente número del año: PTTO-0001/2026, PTTO-0002/2026...
+    //   3. inserta la cabecera y sus líneas
+    // Devuelve el id del presupuesto nuevo, o false si algo ha fallado (y no se guarda nada)
+    public function insertarPresupuesto(array $borrador, float $total, int $id_usuario, $clienteNuevo = null){
+        try {
+            $this->dbh->beginTransaction();
+
+            // 1. Cliente nuevo: se inserta y nos quedamos con su id
+            $id_cliente = $borrador['id_cliente'];
+            if ($clienteNuevo != null){
+                $this->insertarCliente($clienteNuevo);
+                $id_cliente = $this->dbh->lastInsertId();
+            }
+
+            // 2. Siguiente número del año. FOR UPDATE bloquea la lectura hasta el commit:
+            //    si dos personas guardan a la vez, la segunda espera y obtiene el número siguiente
+            $anio = (int) substr($borrador['fecha'], 0, 4);
+            $stmt = $this->dbh->prepare("select coalesce(max(secuencia), 0) + 1 from presupuestos
+                                         where anio = :anio for update");
+            $stmt->bindValue(":anio", $anio);
+            $stmt->execute();
+            $secuencia = (int) $stmt->fetchColumn();
+            $numero = sprintf("PTTO-%04d/%d", $secuencia, $anio);    // %04d = 4 cifras con ceros: 0001
+
+            // 3. Cabecera
+            $stmt = $this->dbh->prepare("insert into presupuestos
+                (anio, secuencia, numero, fecha, validez_dias, estado, id_cliente,
+                 cliente_nombre, cliente_nif, cliente_direccion, cliente_email, cliente_telefono,
+                 condiciones, total, id_usuario)
+                values
+                (:anio, :secuencia, :numero, :fecha, :validez_dias, 'borrador', :id_cliente,
+                 :cliente_nombre, :cliente_nif, :cliente_direccion, :cliente_email, :cliente_telefono,
+                 :condiciones, :total, :id_usuario)");
+            $stmt->bindValue(":anio", $anio);
+            $stmt->bindValue(":secuencia", $secuencia);
+            $stmt->bindValue(":numero", $numero);
+            $stmt->bindValue(":fecha", $borrador['fecha']);
+            $stmt->bindValue(":validez_dias", $borrador['validez_dias']);
+            $stmt->bindValue(":id_cliente", $id_cliente);
+            $stmt->bindValue(":cliente_nombre", $borrador['cliente_nombre']);
+            // Los campos vacíos se guardan como NULL
+            $stmt->bindValue(":cliente_nif", $borrador['cliente_nif'] == "" ? null : $borrador['cliente_nif']);
+            $stmt->bindValue(":cliente_direccion", $borrador['cliente_direccion'] == "" ? null : $borrador['cliente_direccion']);
+            $stmt->bindValue(":cliente_email", $borrador['cliente_email'] == "" ? null : $borrador['cliente_email']);
+            $stmt->bindValue(":cliente_telefono", $borrador['cliente_telefono'] == "" ? null : $borrador['cliente_telefono']);
+            $stmt->bindValue(":condiciones", $borrador['condiciones'] == "" ? null : $borrador['condiciones']);
+            $stmt->bindValue(":total", $total);
+            $stmt->bindValue(":id_usuario", $id_usuario);
+            $stmt->execute();
+            $id_presupuesto = (int) $this->dbh->lastInsertId();
+
+            $this->insertarLineas("lineas_presupuesto", "id_presupuesto", $id_presupuesto, $borrador['lineas']);
+
+            $this->dbh->commit();
+            return $id_presupuesto;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Inserta las líneas de un documento con su orden (1, 2, 3...)
+    // Sin transacción propia: se usa DENTRO de otra.
+    // El nombre de la tabla va pegado en el SQL (no se puede pasar como parámetro),
+    // por eso solo se aceptan los nombres de esta lista
+    private function insertarLineas(string $tabla, string $columnaId, int $id, array $lineas){
+        $permitidas = ["lineas_presupuesto" => "id_presupuesto", "lineas_pedido_cliente" => "id_pedido_cliente"];
+        if (!isset($permitidas[$tabla]) || $permitidas[$tabla] != $columnaId){
+            throw new PDOException("Tabla de líneas no permitida");
+        }
+
+        $stmt = $this->dbh->prepare("insert into $tabla
+            ($columnaId, orden, tipo, id_producto, codigo, descripcion, cantidad, precio_unitario, descuento, iva)
+            values
+            (:id, :orden, :tipo, :id_producto, :codigo, :descripcion, :cantidad, :precio_unitario, :descuento, :iva)");
+
+        $orden = 1;
+        foreach ($lineas as $linea){
+            $esObservacion = ($linea['tipo'] == "observacion");
+            $stmt->bindValue(":id", $id);
+            $stmt->bindValue(":orden", $orden);
+            $stmt->bindValue(":tipo", $linea['tipo']);
+            $stmt->bindValue(":id_producto", $linea['id_producto']);
+            $stmt->bindValue(":codigo", $linea['codigo']);
+            $stmt->bindValue(":descripcion", $linea['descripcion']);
+            $stmt->bindValue(":cantidad", $esObservacion ? null : $linea['cantidad']);
+            $stmt->bindValue(":precio_unitario", $esObservacion ? null : $linea['precio_unitario']);
+            $stmt->bindValue(":descuento", $esObservacion ? 0 : $linea['descuento']);
+            $stmt->bindValue(":iva", $linea['iva']);
+            $stmt->execute();
+            $orden++;
+        }
+    }
+
 }

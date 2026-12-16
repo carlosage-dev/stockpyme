@@ -166,3 +166,56 @@ tr.fila-aviso td { background: var(--amarillo-suave); }
 .estado-enviado { background: var(--azul-suave); color: var(--azul); }
 .estado-aceptado { background: var(--verde-suave); color: var(--verde); font-weight: bold; }
 .estado-rechazado { background: var(--rojo-suave); color: var(--rojo-oscuro); }
+
+/* ---------- PRESUPUESTOS: EDITOR ---------- */
+.bloque { border: 1px solid var(--gris-borde); border-radius: var(--radio); padding: 5px 20px 20px; margin-bottom: 20px; }
+.bloque h3 { margin-top: 15px; display: flex; align-items: center; gap: 10px; }
+.paso { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--azul); color: white; font-size: 14px; }
+.rejilla-campos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 20px; margin-bottom: 12px; }
+.campo { display: flex; flex-direction: column; }
+.campo label { font-weight: bold; font-size: 14px; margin-bottom: 4px; }
+.campo .opciones-radio label { font-weight: normal; }
+.campo input[type="text"], .campo input[type="date"], .campo textarea { padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; font-family: inherit; }
+.fila-anadir { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.fila-anadir input { padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+.campo-flexible { flex: 1; min-width: 200px; }
+.etiqueta-fila { width: 115px; font-weight: bold; font-size: 14px; color: var(--azul); }
+.separador-o { color: var(--gris-texto); font-size: 14px; margin: 15px 0 10px; }
+.cliente-elegido { display: flex; justify-content: space-between; align-items: center; background: var(--verde-suave); border-radius: var(--radio); padding: 12px 18px; }
+.aviso-registrar { display: block; background: var(--amarillo-suave); border: 1px solid #f0d98c; border-radius: 6px; padding: 10px 14px; font-size: 14px; cursor: pointer; }
+.anadir-lineas { background: #f8fafc; border: 1px dashed var(--gris-borde); border-radius: var(--radio); padding: 15px; margin-top: 15px; }
+.barra-guardar { justify-content: space-between; border-top: 1px solid var(--gris-borde); padding-top: 20px; }
+.boton-grande { font-size: 16px; padding: 12px 26px; }
+.nota-recalcular { font-size: 13px; color: var(--gris-texto); }
+
+/* Botón invisible que recibe el Enter (no se usa display:none porque algunos navegadores lo ignorarían) */
+.boton-intro { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Tabla de líneas */
+.tabla-lineas td { vertical-align: middle; }
+.tabla-lineas input { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+.campo-descripcion { width: 100%; }
+.campo-numero { width: 85px; text-align: right; }
+.campo-corto { width: 60px; }
+tr.fila-observacion td { background: var(--amarillo-suave); font-style: italic; }
+.etiqueta-observacion, .etiqueta-libre { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 12px; white-space: nowrap; font-style: normal; }
+.etiqueta-observacion { background: #fde9b8; color: #8a6d00; }
+.etiqueta-libre { background: #e2e8f0; color: #475569; }
+.botones-linea { white-space: nowrap; }
+.botones-linea button { border: 1px solid var(--gris-borde); background: white; border-radius: 4px; cursor: pointer; padding: 3px 7px; color: var(--azul); }
+.botones-linea button:hover:not(:disabled) { background: var(--azul-suave); }
+.botones-linea button:disabled { opacity: 0.3; cursor: default; }
+.botones-linea .quitar { color: var(--rojo); }
+
+/* Totales */
+.totales { width: 320px; margin: 15px 0 0 auto; }
+.totales td { padding: 6px 10px; }
+.total-final td { font-size: 18px; font-weight: bold; color: var(--azul); border-top: 2px solid var(--azul); border-bottom: none; }
+
+/* ---------- PRESUPUESTOS: DETALLE Y LISTADO ---------- */
+.cabecera-documento { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.datos-cliente { background: #f8fafc; border: 1px solid var(--gris-borde); border-radius: var(--radio); padding: 15px 20px; line-height: 1.6; }
+.datos-cliente h4, .condiciones h4 { margin: 0 0 6px; color: var(--gris-texto); font-size: 13px; text-transform: uppercase; }
+.datos-documento { margin: 0; }
+.condiciones { margin-top: 20px; background: #f8fafc; border-radius: var(--radio); padding: 15px 20px; }
+.aviso-borrador { display: flex; justify-content: space-between; align-items: center; background: var(--amarillo-suave); border: 1px solid #f0d98c; border-radius: var(--radio); padding: 12px 18px; margin-bottom: 15px; }

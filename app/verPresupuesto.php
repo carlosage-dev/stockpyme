@@ -1,0 +1,35 @@
+<?php
+require_once "sesion.php";
+require_once "modelo/AccesoDatos.php";
+require_once "documentos.php";
+
+$ac = AccesoDatos::initModelo();
+$urlVolver = "presupuestos.php";
+
+// El id viene en la URL: verPresupuesto.php?id=3
+$id_presupuesto = $_GET['id'] ?? "";
+
+if (!ctype_digit($id_presupuesto)){
+    $mensajeError = "PRESUPUESTO NO VÁLIDO";
+    include "vistas/verError.php";
+    exit();
+}
+
+$pre = $ac->getPresupuesto($id_presupuesto);
+
+if (!$pre){
+    $mensajeError = "NO EXISTE NINGÚN PRESUPUESTO CON ESE ID";
+    include "vistas/verError.php";
+    exit();
+}
+
+$lineas = $ac->getLineasPresupuesto($id_presupuesto);
+$totales = calcularTotales($lineas);
+
+$mensaje = "";
+if (isset($_GET['nuevo'])){
+    $mensaje = "Presupuesto " . $pre->numero . " guardado correctamente";
+}
+
+$titulo = "Presupuesto " . $pre->numero;
+include "vistas/verPresupuesto.php";

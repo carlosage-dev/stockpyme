@@ -12,6 +12,7 @@
         <?php endif; ?>
     </h2>
     <div class="botones-titulo">
+        <a href="nuevoPresupuesto.php?cliente=<?= $cli->id_cliente ?>" class="boton">+ Nuevo presupuesto</a>
         <a href="editarCliente.php?id=<?= $cli->id_cliente ?>" class="boton">Editar</a>
         <a href="borrarCliente.php?id=<?= $cli->id_cliente ?>" class="boton boton-peligro">Borrar</a>
     </div>
@@ -65,7 +66,7 @@
         </tr>
         <?php foreach ($tpedidos as $pre): ?>
             <tr>
-                <td class="codigo"><?= htmlspecialchars($pre->numero) ?></td>
+                <td><a href="verPresupuesto.php?id=<?= $pre->id_presupuesto ?>" class="codigo enlace-fuerte"><?= htmlspecialchars($pre->numero) ?></a></td>
                 <td><?= date("d/m/Y", strtotime($pre->fecha)) ?></td>
                 <td><span class="estado estado-<?= $pre->estado ?>"><?= ucfirst($pre->estado) ?></span></td>
                 <td class="numero"><strong><?= number_format($pre->total, 2, ',', '.') ?> €</strong></td>
@@ -89,7 +90,7 @@
         </tr>
         <?php foreach ($tpresupuestos as $pre): ?>
             <tr>
-                <td class="codigo"><?= htmlspecialchars($pre->numero) ?></td>
+                <td><a href="verPresupuesto.php?id=<?= $pre->id_presupuesto ?>" class="codigo enlace-fuerte"><?= htmlspecialchars($pre->numero) ?></a></td>
                 <td><?= date("d/m/Y", strtotime($pre->fecha)) ?></td>
                 <td><?= date("d/m/Y", strtotime($pre->fecha . " +" . $pre->validez_dias . " days")) ?></td>
                 <td><span class="estado estado-<?= $pre->estado ?>"><?= ucfirst($pre->estado) ?></span></td>
