@@ -11,6 +11,18 @@
         <?php endif; ?>
     </h2>
     <div class="botones-titulo">
+        <!-- ENVIAR A PEDIDO: activo solo si está aceptado y todavía no tiene pedido.
+             Es un formulario POST porque crea datos (un pedido nuevo) -->
+        <?php if ($pre->sePuedeEnviarAPedido()): ?>
+            <form method="post" action="enviarAPedido.php" class="form-en-linea">
+                <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
+                <input type="hidden" name="id_presupuesto" value="<?= $pre->id_presupuesto ?>">
+                <button type="submit" class="boton boton-exito">📦 Enviar a pedido</button>
+            </form>
+        <?php else: ?>
+            <button type="button" class="boton" disabled
+                    title="<?= $pre->tienePedido() ? 'Ya se ha enviado a pedido' : 'Solo se pueden enviar a pedido los presupuestos aceptados' ?>">📦 Enviar a pedido</button>
+        <?php endif; ?>
         <?php if (!$pre->estaCerrado()): ?>
             <a href="editarPresupuesto.php?id=<?= $pre->id_presupuesto ?>&cargar=1" class="boton">✏️ Editar</a>
         <?php endif; ?>
@@ -34,7 +46,9 @@
 <!-- ESTADO: un formulario con un botón por cada estado al que se puede pasar -->
 <div class="barra-estado">
     <?php if ($pre->tienePedido()): ?>
-        ✅ Aceptado y enviado a pedido: <strong class="codigo"><?= htmlspecialchars($pre->numero_pedido) ?></strong>
+        ✅ Aceptado y enviado a pedido:
+        <a href="verPedido.php?id=<?= $pre->id_pedido_cliente ?>" class="codigo enlace-fuerte"><?= htmlspecialchars($pre->numero_pedido) ?></a>
+        <small>(para cambiar su estado o volver a enviarlo, primero hay que borrar ese pedido)</small>
     <?php else: ?>
         <form method="post" action="cambiarEstadoPresupuesto.php">
             <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
@@ -46,25 +60,15 @@
                 <?php endif; ?>
             <?php endforeach; ?>
         </form>
+        <?php if ($pre->estado != "aceptado"): ?>
+            <small>Para poder enviarlo a pedido, márcalo antes como ✅ Aceptado.</small>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 
 <!-- CABECERA: cliente y datos del documento -->
 <div class="cabecera-documento">
-    <div class="datos-cliente">
-        <h4>Cliente</h4>
-        <strong>
-            <?php if ($pre->id_cliente != null): ?>
-                <a href="fichaCliente.php?id=<?= $pre->id_cliente ?>"><?= htmlspecialchars($pre->cliente_nombre) ?></a>
-            <?php else: ?>
-                <?= htmlspecialchars($pre->cliente_nombre) ?> <span class="etiqueta-libre">No registrado</span>
-            <?php endif; ?>
-        </strong><br>
-        <?= $pre->cliente_nif != null ? htmlspecialchars($pre->cliente_nif) . "<br>" : "" ?>
-        <?= $pre->cliente_direccion != null ? htmlspecialchars($pre->cliente_direccion) . "<br>" : "" ?>
-        <?= $pre->cliente_email != null ? htmlspecialchars($pre->cliente_email) . "<br>" : "" ?>
-        <?= $pre->cliente_telefono != null ? htmlspecialchars($pre->cliente_telefono) : "" ?>
-    </div>
+    <?php $doc = $pre; include __DIR__ . "/clienteDocumento.php"; ?>
     <dl class="datos-ficha datos-documento">
         <dt>Fecha</dt>
         <dd><?= date("d/m/Y", strtotime($pre->fecha)) ?></dd>
@@ -76,34 +80,7 @@
 </div>
 
 <!-- LÍNEAS (solo lectura) -->
-<table class="tabla-lineas">
-    <tr>
-        <th>Código</th>
-        <th>Descripción</th>
-        <th class="numero">Cantidad</th>
-        <th class="numero">Precio</th>
-        <th class="numero">Dto</th>
-        <th class="numero">Importe</th>
-    </tr>
-    <?php foreach ($lineas as $linea): ?>
-        <?php if ($linea['tipo'] == "observacion"): ?>
-            <tr class="fila-observacion">
-                <td></td>
-                <td colspan="5"><em><?= htmlspecialchars($linea['descripcion']) ?></em></td>
-            </tr>
-        <?php else: ?>
-            <tr>
-                <td class="codigo"><?= $linea['codigo'] != null ? htmlspecialchars($linea['codigo']) : '' ?></td>
-                <td><?= htmlspecialchars($linea['descripcion']) ?></td>
-                <!-- (float) quita los ceros que sobran: "2.00" -> 2, "2.50" -> 2.5 -->
-                <td class="numero"><?= str_replace(".", ",", (string) (float) $linea['cantidad']) ?></td>
-                <td class="numero"><?= euros($linea['precio_unitario']) ?></td>
-                <td class="numero"><?= $linea['descuento'] > 0 ? str_replace(".", ",", (string) (float) $linea['descuento']) . " %" : '' ?></td>
-                <td class="numero"><strong><?= euros(importeLinea($linea)) ?></strong></td>
-            </tr>
-        <?php endif; ?>
-    <?php endforeach; ?>
-</table>
+<?php include __DIR__ . "/lineasDocumento.php"; ?>
 
 <?php include __DIR__ . "/totalesDocumento.php"; ?>
 

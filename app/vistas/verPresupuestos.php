@@ -78,7 +78,11 @@
                     <?php endif; ?>
                 </td>
                 <td><span class="estado estado-<?= $pre->estado ?>"><?= ucfirst($pre->estado) ?></span></td>
-                <td class="codigo"><?= $pre->tienePedido() ? htmlspecialchars($pre->numero_pedido) : '' ?></td>
+                <td>
+                    <?php if ($pre->tienePedido()): ?>
+                        <a href="verPedido.php?id=<?= $pre->id_pedido_cliente ?>" class="codigo"><?= htmlspecialchars($pre->numero_pedido) ?></a>
+                    <?php endif; ?>
+                </td>
                 <td class="numero"><strong><?= euros($pre->total) ?></strong></td>
                 <td class="acciones">
                     <a href="verPresupuesto.php?id=<?= $pre->id_presupuesto ?>">Ver</a>

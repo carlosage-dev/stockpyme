@@ -36,6 +36,9 @@ if (isset($_GET['editado'])){
 if (isset($_GET['estado'])){
     $mensaje = "Estado cambiado a \"" . $pre->estado . "\"";
 }
+if (isset($_GET['pedidoBorrado'])){
+    $mensaje = "Pedido borrado. Este presupuesto vuelve a tener activa la opción \"Enviar a pedido\"";
+}
 
 // ¿Hay cambios a medias sin guardar de este presupuesto?
 $hayCambiosSinGuardar = isset($_SESSION["borrador_presupuesto_" . $id_presupuesto]) && !$pre->estaCerrado();

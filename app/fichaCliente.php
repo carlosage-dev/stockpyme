@@ -1,6 +1,7 @@
 <?php
 require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
+require_once "documentos.php";
 
 $ac = AccesoDatos::initModelo();
 $urlVolver = "clientes.php";
@@ -22,19 +23,21 @@ if (!$cli){
     exit();
 }
 
-// Separo sus presupuestos en dos listas:
-//   pedidos     -> los que el cliente ha ACEPTADO
-//   presupuestos -> el resto (borrador, enviado o rechazado)
-$tpedidos = [];
-$tpresupuestos = [];
-$totalAceptado = 0;
+// Sus presupuestos (todos) y sus pedidos (de verdad, de la tabla pedidos_cliente)
+$tpresupuestos = $ac->getPresupuestosCliente($id_cliente);
+$tpedidos = $ac->getPedidosDeCliente($id_cliente);
 
-foreach ($ac->getPresupuestosCliente($id_cliente) as $pre){
-    if ($pre->estado == "aceptado"){
-        $tpedidos[] = $pre;
-        $totalAceptado += $pre->total;
-    } else {
-        $tpresupuestos[] = $pre;
+// Para las tarjetas del resumen
+$presupuestosAbiertos = 0;    // borrador o enviado: esperando respuesta del cliente
+foreach ($tpresupuestos as $pre){
+    if (!$pre->estaCerrado()){
+        $presupuestosAbiertos++;
+    }
+}
+$totalPedidos = 0;            // importe de sus pedidos (sin contar los cancelados)
+foreach ($tpedidos as $ped){
+    if ($ped->estado != "cancelado"){
+        $totalPedidos += $ped->total;
     }
 }
 

@@ -98,6 +98,8 @@ $tclientes = $ac->buscarClientes("", "");
 $tproductos = $ac->getProductos();
 $totales = calcularTotales($borrador['lineas']);
 
-$modoEdicion = true;
+// Textos del editor común (vistas/editorDocumento.php)
+$editor = ["documento" => "presupuesto", "numero" => $pre->numero,
+           "urlVolver" => "verPresupuesto.php?id=" . $id_presupuesto, "textoVolver" => "Volver al presupuesto", "conValidez" => true];
 $titulo = "Editar presupuesto " . $pre->numero;
-include "vistas/editorPresupuesto.php";
+include "vistas/editorDocumento.php";

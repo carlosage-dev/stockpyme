@@ -20,6 +20,7 @@
             <a href="movimientos.php" class="<?= str_contains($paginaActual, "movimiento") ? 'activo' : '' ?>">Movimientos</a>
             <a href="clientes.php" class="<?= str_contains($paginaActual, "cliente") ? 'activo' : '' ?>">Clientes</a>
             <a href="presupuestos.php" class="<?= str_contains($paginaActual, "presupuesto") ? 'activo' : '' ?>">Presupuestos</a>
+            <a href="pedidos.php" class="<?= str_contains($paginaActual, "pedido") ? 'activo' : '' ?>">Pedidos</a>
             <a href="importar.php" class="<?= str_contains($paginaActual, "importar") ? 'activo' : '' ?>">Importar Excel</a>
             <span class="usuario">👤 <?= htmlspecialchars($_SESSION['nombre']) ?></span>
             <a href="logout.php">Salir</a>

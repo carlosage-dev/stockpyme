@@ -1,9 +1,10 @@
 <?php
 // =====================================================================
-// EDITOR DE DOCUMENTOS (presupuestos y, más adelante, pedidos)
+// EDITOR DE DOCUMENTOS (presupuestos y pedidos de cliente)
 //
 // Mientras se edita, el documento es un BORRADOR que vive en la sesión:
 //   $_SESSION['borrador_presupuesto'] = [ "cliente_nombre" => ..., "lineas" => [ [...], [...] ] ]
+//   $_SESSION['borrador_pedido']      = (igual, pero sin usar la validez)
 // No se toca la BD hasta pulsar "Guardar".
 //
 // Cada línea es un array:
@@ -45,7 +46,7 @@ function copiarClienteAlBorrador(array &$borrador, Cliente $cli){
 }
 
 // Carga en un borrador un documento ya guardado (para editarlo)
-//   $doc: el Presupuesto (cabecera)   $lineas: sus líneas (arrays de la BD)
+//   $doc: el Presupuesto o el PedidoCliente (cabecera)   $lineas: sus líneas (arrays de la BD)
 function cargarBorrador($doc, array $lineas): array {
     $borrador = nuevoBorrador();
     $borrador['id_cliente'] = $doc->id_cliente;
@@ -55,7 +56,10 @@ function cargarBorrador($doc, array $lineas): array {
     $borrador['cliente_email'] = ($doc->cliente_email == null) ? "" : $doc->cliente_email;
     $borrador['cliente_telefono'] = ($doc->cliente_telefono == null) ? "" : $doc->cliente_telefono;
     $borrador['fecha'] = $doc->fecha;
-    $borrador['validez_dias'] = (string) $doc->validez_dias;
+    // Solo los presupuestos tienen validez (instanceof comprueba de qué clase es el objeto)
+    if ($doc instanceof Presupuesto){
+        $borrador['validez_dias'] = (string) $doc->validez_dias;
+    }
     $borrador['condiciones'] = ($doc->condiciones == null) ? "" : $doc->condiciones;
 
     foreach ($lineas as $linea){
@@ -301,7 +305,8 @@ function euros($importe): string {
 }
 
 // Comprueba el borrador antes de guardarlo. Devuelve la lista de errores.
-function validarBorrador(array $borrador, $ac): array {
+//   $conValidez: true en presupuestos, false en pedidos (no tienen validez)
+function validarBorrador(array $borrador, $ac, bool $conValidez = true): array {
     $errores = [];
 
     // CLIENTE
@@ -329,7 +334,7 @@ function validarBorrador(array $borrador, $ac): array {
     if (!fechaValida($borrador['fecha'])){
         $errores[] = "La fecha no es válida";
     }
-    if (!ctype_digit($borrador['validez_dias']) || $borrador['validez_dias'] < 1 || $borrador['validez_dias'] > 365){
+    if ($conValidez && (!ctype_digit($borrador['validez_dias']) || $borrador['validez_dias'] < 1 || $borrador['validez_dias'] > 365)){
         $errores[] = "La validez debe ser un número de días entre 1 y 365";
     }
 

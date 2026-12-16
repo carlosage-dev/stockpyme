@@ -6,6 +6,7 @@ require_once __DIR__ . "/Movimiento.php";
 require_once __DIR__ . "/Usuario.php";
 require_once __DIR__ . "/Cliente.php";
 require_once __DIR__ . "/Presupuesto.php";
+require_once __DIR__ . "/PedidoCliente.php";
 
 /*
  * Acceso a datos con BD y Patrón Singleton
@@ -651,9 +652,12 @@ class AccesoDatos {
     // Presupuestos de un cliente, del más reciente al más antiguo
     public function getPresupuestosCliente(int $id_cliente): array {
         $tablaresu = [];
-        $stmt = $this->dbh->prepare("select * from presupuestos
-                                     where id_cliente = :id_cliente
-                                     order by fecha desc, id_presupuesto desc");
+        // LEFT JOIN: para saber si cada presupuesto tiene ya su pedido (como en buscarPresupuestos)
+        $stmt = $this->dbh->prepare("select p.*, pc.id_pedido_cliente, pc.numero as numero_pedido
+                                     from presupuestos p
+                                     left join pedidos_cliente pc on pc.id_presupuesto = p.id_presupuesto
+                                     where p.id_cliente = :id_cliente
+                                     order by p.fecha desc, p.id_presupuesto desc");
         $stmt->bindValue(":id_cliente", $id_cliente);
         $stmt->setFetchMode(PDO::FETCH_CLASS, 'Presupuesto');
         if ($stmt->execute()){
@@ -770,15 +774,9 @@ class AccesoDatos {
                 $id_cliente = $this->dbh->lastInsertId();
             }
 
-            // 2. Siguiente número del año. FOR UPDATE bloquea la lectura hasta el commit:
-            //    si dos personas guardan a la vez, la segunda espera y obtiene el número siguiente
+            // 2. Siguiente número del año (PTTO-0002/2026)
             $anio = (int) substr($borrador['fecha'], 0, 4);
-            $stmt = $this->dbh->prepare("select coalesce(max(secuencia), 0) + 1 from presupuestos
-                                         where anio = :anio for update");
-            $stmt->bindValue(":anio", $anio);
-            $stmt->execute();
-            $secuencia = (int) $stmt->fetchColumn();
-            $numero = sprintf("PTTO-%04d/%d", $secuencia, $anio);    // %04d = 4 cifras con ceros: 0001
+            [$secuencia, $numero] = $this->siguienteNumero("presupuestos", $anio);
 
             // 3. Cabecera
             $stmt = $this->dbh->prepare("insert into presupuestos
@@ -905,6 +903,25 @@ class AccesoDatos {
         return $stmt->rowCount() === 1;
     }
 
+    // Calcula el siguiente número de un documento para un año. Devuelve [secuencia, numero]:
+    //   siguienteNumero("presupuestos", 2026)     -> [3, "PTTO-0003/2026"]
+    //   siguienteNumero("pedidos_cliente", 2026)  -> [1, "PED-0001/2026"]
+    // FOR UPDATE bloquea la lectura hasta el commit: si dos personas guardan a la vez,
+    // la segunda espera y obtiene el número siguiente. Se usa DENTRO de una transacción.
+    private function siguienteNumero(string $tabla, int $anio): array {
+        $prefijos = ["presupuestos" => "PTTO", "pedidos_cliente" => "PED"];
+        if (!isset($prefijos[$tabla])){
+            throw new PDOException("Tabla de documentos no permitida");
+        }
+        $stmt = $this->dbh->prepare("select coalesce(max(secuencia), 0) + 1 from $tabla
+                                     where anio = :anio for update");
+        $stmt->bindValue(":anio", $anio);
+        $stmt->execute();
+        $secuencia = (int) $stmt->fetchColumn();
+        // %04d = número con 4 cifras rellenando con ceros: 3 -> 0003
+        return [$secuencia, sprintf("%s-%04d/%d", $prefijos[$tabla], $secuencia, $anio)];
+    }
+
     // Inserta las líneas de un documento con su orden (1, 2, 3...)
     // Sin transacción propia: se usa DENTRO de otra.
     // El nombre de la tabla va pegado en el SQL (no se puede pasar como parámetro),
@@ -936,6 +953,295 @@ class AccesoDatos {
             $stmt->execute();
             $orden++;
         }
+    }
+
+    // ===================== PEDIDOS DE CLIENTE =====================
+
+    // Convierte un presupuesto ACEPTADO en un pedido nuevo, todo en una TRANSACCIÓN.
+    // Copia la cabecera y las líneas con INSERT ... SELECT (copiar filas de una tabla a otra en una sola orden).
+    // Devuelve el id del pedido nuevo, o false si no se puede (no está aceptado o ya tiene pedido)
+    public function enviarPresupuestoAPedido(int $id_presupuesto, int $id_usuario){
+        try {
+            $this->dbh->beginTransaction();
+
+            // 1. Bloqueo el presupuesto (FOR UPDATE) y compruebo que se puede enviar
+            $stmt = $this->dbh->prepare("select estado,
+                                                (select count(*) from pedidos_cliente pc where pc.id_presupuesto = p.id_presupuesto) as pedidos
+                                         from presupuestos p
+                                         where p.id_presupuesto = :id_presupuesto for update");
+            $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+            $stmt->execute();
+            $fila = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$fila || $fila['estado'] != "aceptado" || $fila['pedidos'] > 0){
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            // 2. Número del pedido: el año es el de hoy, que es cuando se hace el pedido
+            $anio = (int) date("Y");
+            [$secuencia, $numero] = $this->siguienteNumero("pedidos_cliente", $anio);
+
+            // 3. Cabecera: copia del presupuesto + los datos propios del pedido
+            $stmt = $this->dbh->prepare("insert into pedidos_cliente
+                    (anio, secuencia, numero, fecha, estado, id_presupuesto, id_cliente,
+                     cliente_nombre, cliente_nif, cliente_direccion, cliente_email, cliente_telefono,
+                     condiciones, total, id_usuario)
+                select :anio, :secuencia, :numero, curdate(), 'pendiente', id_presupuesto, id_cliente,
+                       cliente_nombre, cliente_nif, cliente_direccion, cliente_email, cliente_telefono,
+                       condiciones, total, :id_usuario
+                from presupuestos
+                where id_presupuesto = :id_presupuesto");
+            $stmt->bindValue(":anio", $anio);
+            $stmt->bindValue(":secuencia", $secuencia);
+            $stmt->bindValue(":numero", $numero);
+            $stmt->bindValue(":id_usuario", $id_usuario);
+            $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+            $stmt->execute();
+            $id_pedido = (int) $this->dbh->lastInsertId();
+
+            // 4. Líneas: las mismas, en el mismo orden
+            $stmt = $this->dbh->prepare("insert into lineas_pedido_cliente
+                    (id_pedido_cliente, orden, tipo, id_producto, codigo, descripcion, cantidad, precio_unitario, descuento, iva)
+                select :id_pedido, orden, tipo, id_producto, codigo, descripcion, cantidad, precio_unitario, descuento, iva
+                from lineas_presupuesto
+                where id_presupuesto = :id_presupuesto");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->bindValue(":id_presupuesto", $id_presupuesto);
+            $stmt->execute();
+
+            $this->dbh->commit();
+            return $id_pedido;
+
+        } catch (PDOException $e){
+            // Por ejemplo, si dos personas pulsan a la vez: el UNIQUE de id_presupuesto lo impide
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Guarda un pedido NUEVO hecho directamente (sin presupuesto), en una TRANSACCIÓN
+    // Devuelve el id del pedido, o false si algo ha fallado
+    public function insertarPedidoCliente(array $borrador, float $total, int $id_usuario, $clienteNuevo = null){
+        try {
+            $this->dbh->beginTransaction();
+
+            $id_cliente = $borrador['id_cliente'];
+            if ($clienteNuevo != null){
+                $this->insertarCliente($clienteNuevo);
+                $id_cliente = $this->dbh->lastInsertId();
+            }
+
+            $anio = (int) substr($borrador['fecha'], 0, 4);
+            [$secuencia, $numero] = $this->siguienteNumero("pedidos_cliente", $anio);
+
+            $stmt = $this->dbh->prepare("insert into pedidos_cliente
+                (anio, secuencia, numero, fecha, estado, id_presupuesto, id_cliente,
+                 cliente_nombre, cliente_nif, cliente_direccion, cliente_email, cliente_telefono,
+                 condiciones, total, id_usuario)
+                values
+                (:anio, :secuencia, :numero, :fecha, 'pendiente', null, :id_cliente,
+                 :cliente_nombre, :cliente_nif, :cliente_direccion, :cliente_email, :cliente_telefono,
+                 :condiciones, :total, :id_usuario)");
+            $stmt->bindValue(":anio", $anio);
+            $stmt->bindValue(":secuencia", $secuencia);
+            $stmt->bindValue(":numero", $numero);
+            $stmt->bindValue(":fecha", $borrador['fecha']);
+            $stmt->bindValue(":id_cliente", $id_cliente);
+            $stmt->bindValue(":cliente_nombre", $borrador['cliente_nombre']);
+            $stmt->bindValue(":cliente_nif", $borrador['cliente_nif'] == "" ? null : $borrador['cliente_nif']);
+            $stmt->bindValue(":cliente_direccion", $borrador['cliente_direccion'] == "" ? null : $borrador['cliente_direccion']);
+            $stmt->bindValue(":cliente_email", $borrador['cliente_email'] == "" ? null : $borrador['cliente_email']);
+            $stmt->bindValue(":cliente_telefono", $borrador['cliente_telefono'] == "" ? null : $borrador['cliente_telefono']);
+            $stmt->bindValue(":condiciones", $borrador['condiciones'] == "" ? null : $borrador['condiciones']);
+            $stmt->bindValue(":total", $total);
+            $stmt->bindValue(":id_usuario", $id_usuario);
+            $stmt->execute();
+            $id_pedido = (int) $this->dbh->lastInsertId();
+
+            $this->insertarLineas("lineas_pedido_cliente", "id_pedido_cliente", $id_pedido, $borrador['lineas']);
+
+            $this->dbh->commit();
+            return $id_pedido;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Guarda los cambios de un pedido EXISTENTE (solo si sigue pendiente), en una TRANSACCIÓN
+    public function actualizarPedidoCliente(int $id_pedido, array $borrador, float $total, $clienteNuevo = null): bool {
+        try {
+            $this->dbh->beginTransaction();
+
+            // Bloqueo el pedido y compruebo que sigue pendiente
+            $stmt = $this->dbh->prepare("select estado from pedidos_cliente where id_pedido_cliente = :id_pedido for update");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            if ($stmt->fetchColumn() !== "pendiente"){
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            $id_cliente = $borrador['id_cliente'];
+            if ($clienteNuevo != null){
+                $this->insertarCliente($clienteNuevo);
+                $id_cliente = $this->dbh->lastInsertId();
+            }
+
+            $stmt = $this->dbh->prepare("update pedidos_cliente set
+                    fecha = :fecha,
+                    id_cliente = :id_cliente,
+                    cliente_nombre = :cliente_nombre,
+                    cliente_nif = :cliente_nif,
+                    cliente_direccion = :cliente_direccion,
+                    cliente_email = :cliente_email,
+                    cliente_telefono = :cliente_telefono,
+                    condiciones = :condiciones,
+                    total = :total
+                where id_pedido_cliente = :id_pedido");
+            $stmt->bindValue(":fecha", $borrador['fecha']);
+            $stmt->bindValue(":id_cliente", $id_cliente);
+            $stmt->bindValue(":cliente_nombre", $borrador['cliente_nombre']);
+            $stmt->bindValue(":cliente_nif", $borrador['cliente_nif'] == "" ? null : $borrador['cliente_nif']);
+            $stmt->bindValue(":cliente_direccion", $borrador['cliente_direccion'] == "" ? null : $borrador['cliente_direccion']);
+            $stmt->bindValue(":cliente_email", $borrador['cliente_email'] == "" ? null : $borrador['cliente_email']);
+            $stmt->bindValue(":cliente_telefono", $borrador['cliente_telefono'] == "" ? null : $borrador['cliente_telefono']);
+            $stmt->bindValue(":condiciones", $borrador['condiciones'] == "" ? null : $borrador['condiciones']);
+            $stmt->bindValue(":total", $total);
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+
+            $stmt = $this->dbh->prepare("delete from lineas_pedido_cliente where id_pedido_cliente = :id_pedido");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+
+            $this->insertarLineas("lineas_pedido_cliente", "id_pedido_cliente", $id_pedido, $borrador['lineas']);
+
+            $this->dbh->commit();
+            return true;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Busca pedidos por número, cliente, NIF o número del presupuesto, y por estado ("" = todos)
+    public function buscarPedidosCliente(string $texto, string $estado): array {
+        $tablaresu = [];
+        $sql = "select pc.*, p.numero as numero_presupuesto
+                from pedidos_cliente pc
+                left join presupuestos p on p.id_presupuesto = pc.id_presupuesto
+                where 1 = 1";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " and (pc.numero like :texto1 or pc.cliente_nombre like :texto2 or pc.cliente_nif like :texto3 or p.numero like :texto4)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+            $parametros[":texto4"] = $patron;
+        }
+
+        if ($estado != ""){
+            $sql .= " and pc.estado = :estado";
+            $parametros[":estado"] = $estado;
+        }
+
+        $sql .= " order by pc.anio desc, pc.secuencia desc";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'PedidoCliente');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Cuántos pedidos hay de cada estado (para las pestañas), con la búsqueda aplicada
+    public function contarPedidosClientePorEstado(string $texto): array {
+        $totales = ["pendiente" => 0, "parcial" => 0, "servido" => 0, "cancelado" => 0];
+        $sql = "select pc.estado, count(*) as total
+                from pedidos_cliente pc
+                left join presupuestos p on p.id_presupuesto = pc.id_presupuesto";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " where (pc.numero like :texto1 or pc.cliente_nombre like :texto2 or pc.cliente_nif like :texto3 or p.numero like :texto4)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+            $parametros[":texto4"] = $patron;
+        }
+
+        $sql .= " group by pc.estado";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila){
+            $totales[$fila['estado']] = $fila['total'];
+        }
+        return $totales;
+    }
+
+    // Devuelve un pedido por su id (con el número de su presupuesto, si viene de uno), o false
+    public function getPedidoCliente(int $id_pedido){
+        $ped = false;
+        $stmt = $this->dbh->prepare("select pc.*, p.numero as numero_presupuesto
+                                     from pedidos_cliente pc
+                                     left join presupuestos p on p.id_presupuesto = pc.id_presupuesto
+                                     where pc.id_pedido_cliente = :id_pedido");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'PedidoCliente');
+        if ($stmt->execute()){
+            $ped = $stmt->fetch();
+        }
+        return $ped;
+    }
+
+    // Líneas de un pedido en su orden (arrays, igual que las de presupuesto)
+    public function getLineasPedidoCliente(int $id_pedido): array {
+        $stmt = $this->dbh->prepare("select * from lineas_pedido_cliente
+                                     where id_pedido_cliente = :id_pedido
+                                     order by orden");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Pedidos de un cliente, del más reciente al más antiguo
+    public function getPedidosDeCliente(int $id_cliente): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select pc.*, p.numero as numero_presupuesto
+                                     from pedidos_cliente pc
+                                     left join presupuestos p on p.id_presupuesto = pc.id_presupuesto
+                                     where pc.id_cliente = :id_cliente
+                                     order by pc.fecha desc, pc.id_pedido_cliente desc");
+        $stmt->bindValue(":id_cliente", $id_cliente);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'PedidoCliente');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Borra un pedido (solo si sigue pendiente). Sus líneas se borran solas (ON DELETE CASCADE)
+    // Al desaparecer el pedido, su presupuesto vuelve a poder "Enviarse a pedido"
+    public function borrarPedidoCliente(int $id_pedido): bool {
+        $stmt = $this->dbh->prepare("delete from pedidos_cliente
+                                     where id_pedido_cliente = :id_pedido and estado = 'pendiente'");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
     }
 
 }

@@ -66,6 +66,12 @@ class Presupuesto {
         return $this->id_pedido_cliente != null;
     }
 
+    // Solo se puede enviar a pedido si está aceptado y todavía no tiene pedido
+    // (si se borra su pedido, tienePedido() vuelve a ser false y se puede enviar otra vez)
+    public function sePuedeEnviarAPedido(): bool {
+        return $this->estado == "aceptado" && !$this->tienePedido();
+    }
+
     // Fecha hasta la que es válido, en formato AAAA-MM-DD
     public function fechaValidez(): string {
         return date("Y-m-d", strtotime($this->fecha . " +" . $this->validez_dias . " days"));
