@@ -99,7 +99,7 @@
                             <span class="etiqueta-libre">Directo</span>
                         <?php endif; ?>
                     </td>
-                    <td><span class="estado estado-<?= $ped->estado ?>"><?= ucfirst($ped->estado) ?></span></td>
+                    <td><span class="estado estado-<?= $ped->estado ?>"><?= $ped->textoEstado() ?></span></td>
                     <td class="numero"><b><?= euros($ped->total) ?></b></td>
                 </tr>
             <?php endforeach; ?>

@@ -58,10 +58,21 @@ class PedidoCliente {
         return $this->id_presupuesto != null;
     }
 
-    // Mientras no se haya servido nada, el pedido se puede editar y borrar
-    // (servir pedidos llegará en la Fase 7: entonces pasará a "parcial" o "servido")
+    // Mientras no se haya servido nada, el pedido se puede editar, borrar y cancelar
+    // (al servir algo pasa a "parcial" o "servido")
     public function estaPendiente(): bool {
         return $this->estado == "pendiente";
+    }
+
+    // Se puede servir mientras quede algo por entregar
+    public function puedeServirse(): bool {
+        return $this->estado == "pendiente" || $this->estado == "parcial";
+    }
+
+    // Texto del estado para enseñarlo en pantalla ("parcial" se entiende mejor como "Servido en parte")
+    public function textoEstado(): string {
+        $textos = ["pendiente" => "Pendiente", "parcial" => "Servido en parte", "servido" => "Servido", "cancelado" => "Cancelado"];
+        return $textos[$this->estado] ?? $this->estado;
     }
 
 }

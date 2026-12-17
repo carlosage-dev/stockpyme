@@ -36,7 +36,7 @@ foreach ($tpedidos as $ped) {
         <div class="tarjeta-cabecera"><span class="tarjeta-icono tarjeta-icono-ambar"><?= icono("carrito", 17) ?></span> Pendientes de servir</div>
         <div class="tarjeta-cuerpo">
             <span class="tarjeta-numero"><?= $totalesEstado['pendiente'] + $totalesEstado['parcial'] ?></span>
-            <span class="tarjeta-texto"><?= $totalesEstado['parcial'] ?> servidos solo en parte</span>
+            <span class="tarjeta-texto"><?= $totalesEstado['parcial'] ?> <?= $totalesEstado['parcial'] == 1 ? "servido" : "servidos" ?> solo en parte</span>
         </div>
     </div>
     <div class="tarjeta tarjeta-entrada">
@@ -133,7 +133,7 @@ foreach ($tpedidos as $ped) {
                                 <span class="etiqueta-libre">Directo</span>
                             <?php endif; ?>
                         </td>
-                        <td><span class="estado estado-<?= $ped->estado ?>"><?= ucfirst($ped->estado) ?></span></td>
+                        <td><span class="estado estado-<?= $ped->estado ?>"><?= $ped->textoEstado() ?></span></td>
                         <td class="numero"><b><?= euros($ped->total) ?></b></td>
                         <td>
                             <div class="acciones">
@@ -144,6 +144,10 @@ foreach ($tpedidos as $ped) {
                                 <?php if ($ped->estaPendiente()): ?>
                                     <a href="editarPedido.php?id=<?= $ped->id_pedido_cliente ?>&cargar=1" class="boton-icono"
                                        title="Editar" aria-label="Editar <?= htmlspecialchars($ped->numero) ?>"><?= icono("editar", 16) ?></a>
+                                <?php endif; ?>
+                                <?php if ($ped->puedeServirse()): ?>
+                                    <a href="servirPedido.php?id=<?= $ped->id_pedido_cliente ?>" class="boton-icono"
+                                       title="Servir" aria-label="Servir <?= htmlspecialchars($ped->numero) ?>"><?= icono("enviar", 16) ?></a>
                                 <?php endif; ?>
                             </div>
                         </td>

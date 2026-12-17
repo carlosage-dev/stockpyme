@@ -25,7 +25,7 @@ if (!$ped){
 
 // Si ya se ha empezado a servir (Fase 7), ha movido stock: no se borra
 if (!$ped->estaPendiente()){
-    $mensajeError = "NO SE PUEDE BORRAR EL PEDIDO " . $ped->numero . " PORQUE ESTÁ " . strtoupper($ped->estado);
+    $mensajeError = "NO SE PUEDE BORRAR EL PEDIDO " . $ped->numero . " PORQUE ESTÁ " . mb_strtoupper($ped->textoEstado());
     include "vistas/verError.php";
     exit();
 }

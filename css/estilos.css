@@ -212,7 +212,7 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 .tabla-movimientos { min-width: 960px; }
 .tabla-clientes { min-width: 1040px; }
 .tabla-presupuestos { min-width: 1100px; }
-.tabla-pedidos { min-width: 1020px; }
+.tabla-pedidos { min-width: 1060px; }
 .tabla-proveedores { min-width: 1080px; }
 .tabla-pedidos-proveedor { min-width: 960px; }
 
@@ -252,9 +252,9 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 .tabla-pedidos th:nth-child(1) { width: 145px; }
 .tabla-pedidos th:nth-child(2) { width: 115px; }
 .tabla-pedidos th:nth-child(4) { width: 150px; }
-.tabla-pedidos th:nth-child(5) { width: 130px; }
+.tabla-pedidos th:nth-child(5) { width: 150px; }
 .tabla-pedidos th:nth-child(6) { width: 115px; }
-.tabla-pedidos th:nth-child(7) { width: 185px; }
+.tabla-pedidos th:nth-child(7) { width: 205px; }
 
 /* Proveedores: Nombre | CIF | Email | Teléfono | Productos | Pedidos | Acciones */
 .tabla-proveedores th:nth-child(2) { width: 135px; }
@@ -497,11 +497,21 @@ tr.fila-observacion > td { background: #FFFBEB; font-style: italic; }
 .campo-albaran { max-width: 360px; }
 .lista-faltas { margin: 0 0 12px; padding-left: 20px; line-height: 1.8; }
 /* Historial de recepciones en el detalle del pedido */
-.tabla-recepciones { min-width: 760px; }
-.tabla-recepciones th:nth-child(1) { width: 150px; }
-.tabla-recepciones th:nth-child(3) { width: 100px; }
-.tabla-recepciones th:nth-child(4) { width: 150px; }
-.tabla-recepciones th:nth-child(5) { width: 260px; }
+/* (y de entregas en el detalle de un pedido de cliente: misma forma) */
+.tabla-recepciones, .tabla-salidas { min-width: 760px; }
+.tabla-recepciones th:nth-child(1), .tabla-salidas th:nth-child(1) { width: 150px; }
+.tabla-recepciones th:nth-child(3), .tabla-salidas th:nth-child(3) { width: 100px; }
+.tabla-recepciones th:nth-child(4), .tabla-salidas th:nth-child(4) { width: 150px; }
+.tabla-recepciones th:nth-child(5), .tabla-salidas th:nth-child(5) { width: 260px; }
+/* Servir un pedido de cliente */
+.tabla-servir { min-width: 820px; }
+.tabla-servir th:nth-child(1) { width: 130px; }
+.tabla-servir th:nth-child(3) { width: 80px; }
+.tabla-servir th:nth-child(4) { width: 105px; }
+.tabla-servir th:nth-child(5) { width: 75px; }
+.tabla-servir th:nth-child(6) { width: 95px; }
+.tabla-servir th:nth-child(7) { width: 130px; }
+.nota-libres { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 13px; color: var(--texto-3); }
 
 /* =========================================================
    IMPORTADOR DE EXCEL

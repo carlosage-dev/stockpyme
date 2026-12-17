@@ -1742,4 +1742,139 @@ class AccesoDatos {
         return $tablaresu;
     }
 
+    // =========================================================
+    // SERVIR PEDIDOS DE CLIENTE (Fase 7c)
+    // =========================================================
+
+    // Líneas de un pedido de cliente con el stock actual de cada producto (para la pantalla "Servir pedido")
+    public function getLineasParaServir(int $id_pedido): array {
+        $stmt = $this->dbh->prepare("select l.*, p.stock
+                                     from lineas_pedido_cliente l
+                                     left join productos p on l.id_producto = p.id_producto
+                                     where l.id_pedido_cliente = :id_pedido
+                                     order by l.orden");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // SERVIR un pedido de cliente: todo en una transacción (o se guarda todo o nada)
+    // $cantidades = [id_linea => unidades que salen ahora]
+    // Por cada línea: resta el stock (solo si hay suficiente), suma cantidad_servida
+    // y guarda una SALIDA en movimientos con el id del pedido.
+    // Devuelve el estado nuevo ("parcial" o "servido") o false si algo no cuadra
+    // Las líneas libres no salen del almacén: no cuentan para saber si está servido
+    public function registrarServicio(int $id_pedido, array $cantidades, int $id_usuario, string $observaciones){
+        try {
+            $this->dbh->beginTransaction();
+
+            // 1. Bloqueo el pedido (FOR UPDATE) y compruebo que se puede servir
+            $stmt = $this->dbh->prepare("select estado from pedidos_cliente
+                                         where id_pedido_cliente = :id_pedido for update");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            if (!in_array($stmt->fetchColumn(), ["pendiente", "parcial"])){
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            // 2. Preparo las consultas una vez y las ejecuto para cada línea
+            $stmtLinea = $this->dbh->prepare("select id_producto, cantidad, cantidad_servida
+                                              from lineas_pedido_cliente
+                                              where id_linea = :id_linea and id_pedido_cliente = :id_pedido
+                                                and tipo = 'producto'
+                                              for update");
+            // "stock >= :necesario": si no hay suficiente no se toca nada (rowCount = 0) y se deshace todo
+            $stmtStock = $this->dbh->prepare("update productos set stock = stock - :cantidad
+                                              where id_producto = :id_producto and stock >= :necesario");
+            $stmtServida = $this->dbh->prepare("update lineas_pedido_cliente
+                                                set cantidad_servida = cantidad_servida + :cantidad
+                                                where id_linea = :id_linea");
+            $stmtMovimiento = $this->dbh->prepare("insert into movimientos
+                                                   (id_producto, tipo, cantidad, observaciones, id_usuario, id_pedido_cliente)
+                                                   values
+                                                   (:id_producto, 'salida', :cantidad, :observaciones, :id_usuario, :id_pedido)");
+
+            foreach ($cantidades as $id_linea => $cantidad){
+                $stmtLinea->bindValue(":id_linea", $id_linea);
+                $stmtLinea->bindValue(":id_pedido", $id_pedido);
+                $stmtLinea->execute();
+                $linea = $stmtLinea->fetch(PDO::FETCH_ASSOC);
+
+                // La línea tiene que ser de este pedido y no puede salir más de lo que falta
+                if (!$linea || $cantidad < 1 || $cantidad > $linea['cantidad'] - $linea['cantidad_servida']){
+                    $this->dbh->rollBack();
+                    return false;
+                }
+
+                $stmtStock->bindValue(":cantidad", $cantidad);
+                $stmtStock->bindValue(":id_producto", $linea['id_producto']);
+                $stmtStock->bindValue(":necesario", $cantidad);
+                $stmtStock->execute();
+                if ($stmtStock->rowCount() != 1){
+                    // No hay stock suficiente (puede que alguien lo haya gastado mientras tanto)
+                    $this->dbh->rollBack();
+                    return false;
+                }
+
+                $stmtServida->bindValue(":cantidad", $cantidad);
+                $stmtServida->bindValue(":id_linea", $id_linea);
+                $stmtServida->execute();
+
+                $stmtMovimiento->bindValue(":id_producto", $linea['id_producto']);
+                $stmtMovimiento->bindValue(":cantidad", $cantidad);
+                $stmtMovimiento->bindValue(":observaciones", $observaciones);
+                $stmtMovimiento->bindValue(":id_usuario", $id_usuario);
+                $stmtMovimiento->bindValue(":id_pedido", $id_pedido);
+                $stmtMovimiento->execute();
+            }
+
+            // 3. Estado nuevo: si a ningún producto le falta nada, está servido; si no, servido en parte
+            $stmt = $this->dbh->prepare("select coalesce(sum(cantidad - cantidad_servida), 0)
+                                         from lineas_pedido_cliente
+                                         where id_pedido_cliente = :id_pedido and tipo = 'producto'");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            $estado = ($stmt->fetchColumn() == 0) ? "servido" : "parcial";
+
+            $stmt = $this->dbh->prepare("update pedidos_cliente set estado = :estado where id_pedido_cliente = :id_pedido");
+            $stmt->bindValue(":estado", $estado);
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+
+            $this->dbh->commit();
+            return $estado;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // CANCELAR un pedido de cliente: solo si está pendiente (no ha salido nada del almacén)
+    public function cancelarPedidoCliente(int $id_pedido): bool {
+        $stmt = $this->dbh->prepare("update pedidos_cliente set estado = 'cancelado'
+                                     where id_pedido_cliente = :id_pedido and estado = 'pendiente'");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Salidas de stock que ha generado un pedido de cliente (sus entregas), de la más nueva a la más antigua
+    public function getSalidasPedidoCliente(int $id_pedido): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select m.*, p.codigo, p.nombre, u.nombre as usuario
+                                     from movimientos m
+                                     join productos p on m.id_producto = p.id_producto
+                                     left join usuarios u on m.id_usuario = u.id_usuario
+                                     where m.id_pedido_cliente = :id_pedido
+                                     order by m.fecha desc, m.id_movimiento desc");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Movimiento');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
 }

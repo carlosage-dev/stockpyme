@@ -29,7 +29,7 @@ if (!$ped){
 // Solo se edita mientras está pendiente (cuando se empiece a servir, en la Fase 7, ya no)
 if (!$ped->estaPendiente()){
     unset($_SESSION["borrador_pedido_" . $id_pedido]);
-    $mensajeError = "EL PEDIDO " . $ped->numero . " ESTÁ " . strtoupper($ped->estado) . " Y YA NO SE PUEDE EDITAR";
+    $mensajeError = "EL PEDIDO " . $ped->numero . " ESTÁ " . mb_strtoupper($ped->textoEstado()) . " Y YA NO SE PUEDE EDITAR";
     include "vistas/verError.php";
     exit();
 }
