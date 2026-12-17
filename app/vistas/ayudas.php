@@ -32,6 +32,9 @@ const ICONOS = [
     "filtro"       => '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
     "cerrar"       => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     "volver"       => '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    "recibir"      => '<path d="m16 16 2 2 4-4"/><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><path d="M3.29 7 12 12l8.71-5"/><path d="M12 22V12"/>',
+    "archivar"     => '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    "prohibido"    => '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
     // Flechas
     "flecha-arriba" => '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
     "flecha-abajo"  => '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',

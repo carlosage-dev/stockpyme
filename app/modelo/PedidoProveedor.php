@@ -62,6 +62,16 @@ class PedidoProveedor {
         return in_array($this->estado, ["enviado", "parcial"]);
     }
 
+    // "Cerrar con faltas": solo si ya ha llegado algo y falta el resto
+    public function puedeCerrarse(): bool {
+        return $this->estado == "parcial";
+    }
+
+    // "Cancelar": solo si se ha enviado y todavía no ha llegado nada (no ha movido stock)
+    public function puedeCancelarse(): bool {
+        return $this->estado == "enviado";
+    }
+
     // Texto del estado para mostrarlo ("parcial" -> "Recibido en parte")
     public function textoEstado(): string {
         $textos = ["borrador" => "Borrador", "enviado" => "Enviado", "parcial" => "Recibido en parte",

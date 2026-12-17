@@ -36,6 +36,28 @@ if (isset($_GET['editado'])){
 if (isset($_GET['enviado'])){
     $mensaje = "Pedido " . $ped->numero . " marcado como enviado al proveedor";
 }
+// Vuelta de "Registrar recepción": recibido=recibido (ha llegado todo) o recibido=parcial (falta algo)
+if (isset($_GET['recibido'])){
+    $mensaje = "Recepción registrada: la mercancía ha entrado en el stock. "
+             . ($_GET['recibido'] == "recibido" ? "El pedido ya está recibido completo" : "Todavía falta parte del pedido");
+}
+if (isset($_GET['cerrado'])){
+    $mensaje = "Pedido " . $ped->numero . " cerrado con faltas: lo que faltaba ya no se espera";
+}
+if (isset($_GET['cancelado'])){
+    $mensaje = "Pedido " . $ped->numero . " cancelado";
+}
+
+// Unidades que faltan por llegar (para la barra de estado)
+$unidadesPendientes = 0;
+foreach ($lineas as $linea){
+    if ($linea['tipo'] == "producto"){
+        $unidadesPendientes += $linea['cantidad'] - $linea['cantidad_recibida'];
+    }
+}
+
+// Historial: las entradas de stock que se han hecho con este pedido
+$recepciones = $ac->getRecepcionesPedidoProveedor($id_pedido);
 
 // ¿Hay cambios a medias sin guardar de este pedido?
 $hayCambiosSinGuardar = isset($_SESSION["borrador_compra_" . $id_pedido]) && $ped->esBorrador();

@@ -1624,4 +1624,122 @@ class AccesoDatos {
         return $stmt->rowCount() === 1;
     }
 
+    // ===================== RECEPCIONES DE PEDIDOS A PROVEEDOR =====================
+
+    // Registra lo que ha llegado de un pedido a proveedor, todo en una TRANSACCIÓN.
+    //   $cantidades: [id_linea => unidades que llegan ahora] (solo las mayores que 0)
+    // Por cada línea: suma lo recibido, sube el stock y apunta una ENTRADA en movimientos
+    // enlazada con el pedido. Al final el pedido pasa a "parcial" o a "recibido".
+    // Devuelve el estado nuevo ("parcial" o "recibido"), o false si algo no cuadra
+    public function registrarRecepcion(int $id_pedido, array $cantidades, int $id_usuario, string $observaciones){
+        try {
+            $this->dbh->beginTransaction();
+
+            // 1. Bloqueo el pedido (FOR UPDATE) y compruebo que está esperando mercancía
+            $stmt = $this->dbh->prepare("select estado from pedidos_proveedor
+                                         where id_pedido_proveedor = :id_pedido for update");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            if (!in_array($stmt->fetchColumn(), ["enviado", "parcial"])){
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            // 2. Preparo las consultas una vez y las ejecuto para cada línea
+            $stmtLinea = $this->dbh->prepare("select id_producto, cantidad, cantidad_recibida
+                                              from lineas_pedido_proveedor
+                                              where id_linea = :id_linea and id_pedido_proveedor = :id_pedido
+                                                and tipo = 'producto'
+                                              for update");
+            $stmtRecibida = $this->dbh->prepare("update lineas_pedido_proveedor
+                                                 set cantidad_recibida = cantidad_recibida + :cantidad
+                                                 where id_linea = :id_linea");
+            $stmtStock = $this->dbh->prepare("update productos set stock = stock + :cantidad
+                                              where id_producto = :id_producto");
+            $stmtMovimiento = $this->dbh->prepare("insert into movimientos
+                                                   (id_producto, tipo, cantidad, observaciones, id_usuario, id_pedido_proveedor)
+                                                   values
+                                                   (:id_producto, 'entrada', :cantidad, :observaciones, :id_usuario, :id_pedido)");
+
+            foreach ($cantidades as $id_linea => $cantidad){
+                $stmtLinea->bindValue(":id_linea", $id_linea);
+                $stmtLinea->bindValue(":id_pedido", $id_pedido);
+                $stmtLinea->execute();
+                $linea = $stmtLinea->fetch(PDO::FETCH_ASSOC);
+
+                // La línea tiene que ser de este pedido y no puede llegar más de lo que falta
+                if (!$linea || $cantidad < 1 || $cantidad > $linea['cantidad'] - $linea['cantidad_recibida']){
+                    $this->dbh->rollBack();
+                    return false;
+                }
+
+                $stmtRecibida->bindValue(":cantidad", $cantidad);
+                $stmtRecibida->bindValue(":id_linea", $id_linea);
+                $stmtRecibida->execute();
+
+                $stmtStock->bindValue(":cantidad", $cantidad);
+                $stmtStock->bindValue(":id_producto", $linea['id_producto']);
+                $stmtStock->execute();
+
+                $stmtMovimiento->bindValue(":id_producto", $linea['id_producto']);
+                $stmtMovimiento->bindValue(":cantidad", $cantidad);
+                $stmtMovimiento->bindValue(":observaciones", $observaciones);
+                $stmtMovimiento->bindValue(":id_usuario", $id_usuario);
+                $stmtMovimiento->bindValue(":id_pedido", $id_pedido);
+                $stmtMovimiento->execute();
+            }
+
+            // 3. Estado nuevo: si ya no falta nada en ninguna línea, está recibido; si no, en parte
+            $stmt = $this->dbh->prepare("select coalesce(sum(cantidad - cantidad_recibida), 0)
+                                         from lineas_pedido_proveedor
+                                         where id_pedido_proveedor = :id_pedido and tipo = 'producto'");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            $estado = ($stmt->fetchColumn() == 0) ? "recibido" : "parcial";
+
+            $stmt = $this->dbh->prepare("update pedidos_proveedor set estado = :estado where id_pedido_proveedor = :id_pedido");
+            $stmt->bindValue(":estado", $estado);
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+
+            $this->dbh->commit();
+            return $estado;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Cambia el estado de un pedido a proveedor SOLO si está en el estado que esperamos.
+    // La comprobación va en el mismo UPDATE (and estado = :actual): si otra persona lo ha
+    // cambiado antes, no se toca ninguna fila y devuelve false.
+    //   Cerrar con faltas: "parcial" -> "cerrado"      Cancelar: "enviado" -> "cancelado"
+    public function cambiarEstadoPedidoProveedor(int $id_pedido, string $estadoActual, string $estadoNuevo): bool {
+        $stmt = $this->dbh->prepare("update pedidos_proveedor set estado = :nuevo
+                                     where id_pedido_proveedor = :id_pedido and estado = :actual");
+        $stmt->bindValue(":nuevo", $estadoNuevo);
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->bindValue(":actual", $estadoActual);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Entradas de stock que ha generado un pedido a proveedor (sus recepciones), de la más nueva a la más antigua
+    public function getRecepcionesPedidoProveedor(int $id_pedido): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select m.*, p.codigo, p.nombre, u.nombre as usuario
+                                     from movimientos m
+                                     join productos p on m.id_producto = p.id_producto
+                                     left join usuarios u on m.id_usuario = u.id_usuario
+                                     where m.id_pedido_proveedor = :id_pedido
+                                     order by m.fecha desc, m.id_movimiento desc");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Movimiento');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
 }

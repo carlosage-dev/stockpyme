@@ -139,6 +139,10 @@ foreach ($tpedidos as $ped) {
                                     <a href="editarPedidoProveedor.php?id=<?= $ped->id_pedido_proveedor ?>&cargar=1" class="boton-icono"
                                        title="Editar" aria-label="Editar <?= htmlspecialchars($ped->numero) ?>"><?= icono("editar", 16) ?></a>
                                 <?php endif; ?>
+                                <?php if ($ped->esperandoMercancia()): ?>
+                                    <a href="recibirPedidoProveedor.php?id=<?= $ped->id_pedido_proveedor ?>" class="boton-icono"
+                                       title="Registrar recepción" aria-label="Registrar recepción de <?= htmlspecialchars($ped->numero) ?>"><?= icono("recibir", 16) ?></a>
+                                <?php endif; ?>
                             </div>
                         </td>
                     </tr>

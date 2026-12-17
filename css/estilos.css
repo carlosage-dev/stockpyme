@@ -487,6 +487,22 @@ tr.fila-observacion > td { background: #FFFBEB; font-style: italic; }
 .botones-linea button:disabled { opacity: 0.35; cursor: default; }
 .botones-linea .quitar { color: var(--rojo); border-color: #E9A3A3; }
 
+/* Registrar recepción de un pedido a proveedor (columnas fijas: la descripción se queda lo que sobra) */
+.tabla-recepcion { min-width: 760px; }
+.tabla-recepcion th:nth-child(1) { width: 140px; }
+.tabla-recepcion th:nth-child(3) { width: 90px; }
+.tabla-recepcion th:nth-child(4) { width: 110px; }
+.tabla-recepcion th:nth-child(5) { width: 90px; }
+.tabla-recepcion th:nth-child(6) { width: 140px; }
+.campo-albaran { max-width: 360px; }
+.lista-faltas { margin: 0 0 12px; padding-left: 20px; line-height: 1.8; }
+/* Historial de recepciones en el detalle del pedido */
+.tabla-recepciones { min-width: 760px; }
+.tabla-recepciones th:nth-child(1) { width: 150px; }
+.tabla-recepciones th:nth-child(3) { width: 100px; }
+.tabla-recepciones th:nth-child(4) { width: 150px; }
+.tabla-recepciones th:nth-child(5) { width: 260px; }
+
 /* =========================================================
    IMPORTADOR DE EXCEL
    ========================================================= */

@@ -23,6 +23,15 @@
                 <button type="submit" class="boton boton-exito"><?= icono("enviar", 16) ?> Marcar como enviado</button>
             </form>
         <?php endif; ?>
+        <?php if ($ped->puedeCancelarse()): ?>
+            <a href="cerrarPedidoProveedor.php?id=<?= $ped->id_pedido_proveedor ?>&accion=cancelar" class="boton boton-borrar"><?= icono("prohibido", 16) ?> Cancelar pedido</a>
+        <?php endif; ?>
+        <?php if ($ped->puedeCerrarse()): ?>
+            <a href="cerrarPedidoProveedor.php?id=<?= $ped->id_pedido_proveedor ?>&accion=cerrar" class="boton boton-claro"><?= icono("archivar", 16) ?> Cerrar con faltas</a>
+        <?php endif; ?>
+        <?php if ($ped->esperandoMercancia()): ?>
+            <a href="recibirPedidoProveedor.php?id=<?= $ped->id_pedido_proveedor ?>" class="boton boton-exito"><?= icono("recibir", 16) ?> Registrar recepción</a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -42,11 +51,18 @@
     <?php if ($ped->esBorrador()): ?>
         <?= icono("editar", 17) ?> Borrador: todavía no se lo has mandado al proveedor.
         <small>Descarga el PDF, mándaselo (por correo, por ejemplo) y pulsa "Marcar como enviado". Después ya no se podrá editar.</small>
-    <?php elseif ($ped->esperandoMercancia()): ?>
+    <?php elseif ($ped->estado == "enviado"): ?>
         <?= icono("camion", 17) ?> Enviado al proveedor: esperando la mercancía.
-        <small>Cuando llegue, se registrará la recepción y entrará en el stock.</small>
+        <small>Cuando llegue, pulsa "Registrar recepción" y entrará en el stock. Si el proveedor no lo va a servir, cancélalo.</small>
+    <?php elseif ($ped->estado == "parcial"): ?>
+        <?= icono("camion", 17) ?> Recibido en parte: faltan <?= $unidadesPendientes ?> unidades por llegar.
+        <small>Registra la recepción cuando llegue el resto. Si ya no va a llegar, ciérralo con faltas.</small>
+    <?php elseif ($ped->estado == "recibido"): ?>
+        <?= icono("check", 17) ?> Recibido: todo lo pedido ha entrado en el stock.
+    <?php elseif ($ped->estado == "cerrado"): ?>
+        <?= icono("archivar", 17) ?> Cerrado con faltas: lo recibido entró en el stock y lo que faltaba ya no se espera.
     <?php else: ?>
-        <?= icono("check", 17) ?> <?= $ped->textoEstado() ?>.
+        <?= icono("prohibido", 17) ?> Cancelado: no llegó nada y el stock no cambió.
     <?php endif; ?>
 </div>
 
@@ -125,5 +141,38 @@
         </div>
     <?php endif; ?>
 </section>
+
+<!-- RECEPCIONES: cada entrada de stock hecha con este pedido (tabla movimientos, id_pedido_proveedor) -->
+<?php if (count($recepciones) > 0): ?>
+    <section class="panel">
+        <div class="panel-cabecera">
+            <h2><?= icono("recibir", 19) ?> Recepciones</h2>
+            <span class="contador-panel"><?= count($recepciones) ?></span>
+        </div>
+        <div class="tabla-scroll">
+            <table class="tabla-fija tabla-recepciones">
+                <tr>
+                    <th>Fecha</th>
+                    <th>Producto</th>
+                    <th class="numero">Unidades</th>
+                    <th>Usuario</th>
+                    <th>Observaciones</th>
+                </tr>
+                <?php foreach ($recepciones as $mov): ?>
+                    <tr>
+                        <td class="texto-gris"><?= date("d/m/Y H:i", strtotime($mov->fecha)) ?></td>
+                        <td>
+                            <span class="codigo"><?= htmlspecialchars($mov->codigo) ?></span>
+                            <span class="texto-fuerte"><?= htmlspecialchars($mov->nombre) ?></span>
+                        </td>
+                        <td class="numero texto-verde"><b>+<?= $mov->cantidad ?></b></td>
+                        <td><?= htmlspecialchars($mov->usuario == null ? "" : $mov->usuario) ?></td>
+                        <td class="texto-gris"><?= htmlspecialchars($mov->observaciones == null ? "" : $mov->observaciones) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+    </section>
+<?php endif; ?>
 
 <?php include __DIR__ . "/pie.php"; ?>
