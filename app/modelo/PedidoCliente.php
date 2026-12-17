@@ -39,6 +39,11 @@ class PedidoCliente {
     // No es una columna de pedidos_cliente: viene del LEFT JOIN con presupuestos
     private $numero_presupuesto;
 
+    // Tampoco son columnas: vienen del LEFT JOIN con facturas (null si todavía no tiene factura)
+    private $id_factura;
+
+    private $numero_factura;
+
     public function __get($name){
         if (property_exists($this,$name)){
             return $this->$name;
@@ -67,6 +72,11 @@ class PedidoCliente {
     // Se puede servir mientras quede algo por entregar
     public function puedeServirse(): bool {
         return $this->estado == "pendiente" || $this->estado == "parcial";
+    }
+
+    // Se puede facturar cuando está servido entero y todavía no tiene factura
+    public function puedeFacturarse(): bool {
+        return $this->estado == "servido" && $this->id_factura == null;
     }
 
     // Texto del estado para enseñarlo en pantalla ("parcial" se entiende mejor como "Servido en parte")

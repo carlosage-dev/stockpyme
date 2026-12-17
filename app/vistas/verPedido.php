@@ -21,6 +21,11 @@
         <?php if ($ped->puedeServirse()): ?>
             <a href="servirPedido.php?id=<?= $ped->id_pedido_cliente ?>" class="boton boton-exito"><?= icono("enviar", 16) ?> Servir</a>
         <?php endif; ?>
+        <?php if ($ped->puedeFacturarse()): ?>
+            <a href="crearFactura.php?id=<?= $ped->id_pedido_cliente ?>" class="boton boton-exito"><?= icono("factura", 16) ?> Crear factura</a>
+        <?php elseif ($ped->id_factura != null): ?>
+            <a href="verFactura.php?id=<?= $ped->id_factura ?>" class="boton"><?= icono("factura", 16) ?> Ver factura</a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -45,6 +50,11 @@
         <small>Pulsa "Servir" cuando tengas el resto en el almacén.</small>
     <?php elseif ($ped->estado == "servido"): ?>
         <?= icono("check", 17) ?> Servido: todo lo pedido está entregado.
+        <?php if ($ped->id_factura != null): ?>
+            Facturado en la factura <a href="verFactura.php?id=<?= $ped->id_factura ?>" class="codigo"><?= htmlspecialchars($ped->numero_factura) ?></a>
+        <?php else: ?>
+            <small>Ya puedes hacer la factura con "Crear factura".</small>
+        <?php endif; ?>
     <?php else: ?>
         <?= icono("prohibido", 17) ?> Cancelado: no salió nada del almacén y el stock no cambió.
     <?php endif; ?>

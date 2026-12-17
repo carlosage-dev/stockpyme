@@ -27,6 +27,9 @@ $conMenu = isset($_SESSION['id_usuario']);
         // los pedidos a proveedor son los que tienen las dos palabras
         $enPedidosProveedor = str_contains($paginaActual, "pedido") && str_contains($paginaActual, "proveedor");
 
+        // Los empleados no ven Compras, Importar Excel ni Usuarios (y si escriben la URL, soloAdmin() los para)
+        $menuAdmin = ($_SESSION['rol'] == "admin");
+
     ?>
     <div class="app">
 
@@ -49,14 +52,20 @@ $conMenu = isset($_SESSION['id_usuario']);
                 <a href="clientes.php" class="<?= str_contains($paginaActual, "cliente") ? 'activo' : '' ?>"><?= icono("clientes", 20) ?> Clientes</a>
                 <a href="presupuestos.php" class="<?= str_contains($paginaActual, "presupuesto") ? 'activo' : '' ?>"><?= icono("documento", 20) ?> Presupuestos</a>
                 <a href="pedidos.php" class="<?= str_contains($paginaActual, "pedido") && !$enPedidosProveedor ? 'activo' : '' ?>"><?= icono("carrito", 20) ?> Pedidos</a>
+                <a href="facturas.php" class="<?= str_contains($paginaActual, "factura") ? 'activo' : '' ?>"><?= icono("factura", 20) ?> Facturas</a>
 
-                <span class="menu-seccion">Compras</span>
-                <a href="proveedores.php" class="<?= str_contains($paginaActual, "proveedor") && !$enPedidosProveedor ? 'activo' : '' ?>"><?= icono("camion", 20) ?> Proveedores</a>
-                <a href="pedidosProveedor.php" class="<?= $enPedidosProveedor ? 'activo' : '' ?>"><?= icono("lista", 20) ?> Pedidos a proveedor</a>
+                <?php if ($menuAdmin): ?>
+                    <span class="menu-seccion">Compras</span>
+                    <a href="proveedores.php" class="<?= str_contains($paginaActual, "proveedor") && !$enPedidosProveedor ? 'activo' : '' ?>"><?= icono("camion", 20) ?> Proveedores</a>
+                    <a href="pedidosProveedor.php" class="<?= $enPedidosProveedor ? 'activo' : '' ?>"><?= icono("lista", 20) ?> Pedidos a proveedor</a>
+                <?php endif; ?>
 
                 <span class="menu-seccion">Datos</span>
                 <a href="informes.php" class="<?= str_contains($paginaActual, "informes") ? 'activo' : '' ?>"><?= icono("grafico", 20) ?> Informes</a>
-                <a href="importar.php" class="<?= str_contains($paginaActual, "importar") ? 'activo' : '' ?>"><?= icono("subir", 20) ?> Importar Excel</a>
+                <?php if ($menuAdmin): ?>
+                    <a href="importar.php" class="<?= str_contains($paginaActual, "importar") ? 'activo' : '' ?>"><?= icono("subir", 20) ?> Importar Excel</a>
+                    <a href="usuarios.php" class="<?= str_contains($paginaActual, "usuario") ? 'activo' : '' ?>"><?= icono("escudo", 20) ?> Usuarios</a>
+                <?php endif; ?>
             </nav>
 
             <!-- Usuario conectado y botón para salir -->
@@ -64,7 +73,7 @@ $conMenu = isset($_SESSION['id_usuario']);
                 <span class="avatar"><?= htmlspecialchars(iniciales($_SESSION['nombre'])) ?></span>
                 <span class="usuario-datos">
                     <span class="usuario-nombre"><?= htmlspecialchars($_SESSION['nombre']) ?></span>
-                    <span class="usuario-rol"><?= $_SESSION['rol'] == "admin" ? "Administrador" : "Empleado" ?></span>
+                    <span class="usuario-rol"><?= $menuAdmin ? "Administrador" : "Empleado" ?></span>
                 </span>
                 <a href="logout.php" class="boton-salir" title="Cerrar sesión" aria-label="Cerrar sesión"><?= icono("salir") ?></a>
             </div>

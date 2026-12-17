@@ -18,8 +18,11 @@ foreach ($tproductos as $pro) {
     </div>
     <div class="botones-titulo">
         <a href="exportarInventario.php" class="boton boton-claro"><?= icono("excel") ?> Exportar a Excel</a>
-        <a href="importar.php" class="boton boton-claro"><?= icono("subir") ?> Importar Excel</a>
-        <a href="nuevoProducto.php" class="boton"><?= icono("mas") ?> Nuevo producto</a>
+        <!-- Crear, cambiar o importar productos: solo administradores -->
+        <?php if (esAdmin()): ?>
+            <a href="importar.php" class="boton boton-claro"><?= icono("subir") ?> Importar Excel</a>
+            <a href="nuevoProducto.php" class="boton"><?= icono("mas") ?> Nuevo producto</a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -37,13 +40,15 @@ foreach ($tproductos as $pro) {
             </div>
             <div class="banner-texto">
                 <?= htmlspecialchars(implode(", ", $codigosBajoMinimo)) ?>.
-                <?php if ($bajoMinimoSinProveedor > 0): ?>
+                <?php if (!esAdmin()): ?>
+                    Avisa al encargado de compras.
+                <?php elseif ($bajoMinimoSinProveedor > 0): ?>
                     <?= $bajoMinimoSinProveedor ?> sin proveedor habitual: asígnaselo al editar el producto.
                 <?php endif; ?>
             </div>
         </div>
-        <!-- Un botón por proveedor: prepara el pedido con sus productos bajo mínimo -->
-        <?php if (count($proveedoresBajoMinimo) > 0): ?>
+        <!-- Un botón por proveedor: prepara el pedido con sus productos bajo mínimo (Compras: solo administradores) -->
+        <?php if (esAdmin() && count($proveedoresBajoMinimo) > 0): ?>
             <div class="banner-acciones">
                 <?php foreach ($proveedoresBajoMinimo as $fila): ?>
                     <a href="nuevoPedidoProveedor.php?bajo_minimo=<?= $fila['id_proveedor'] ?>" class="boton boton-claro boton-pequeno">
@@ -149,11 +154,25 @@ foreach ($tproductos as $pro) {
                         </td>
                         <td>
                             <div class="acciones">
-                                <a href="editarProducto.php?id=<?= $pro->id_producto ?>" class="boton boton-claro boton-pequeno"><?= icono("editar", 15) ?> Editar</a>
+                                <!-- FOTO: el botón guarda en data-* la dirección de la foto y el título;
+                                     js/fotos.js la abre encima de la página al pulsarlo -->
+                                <?php if ($pro->tieneFoto()): ?>
+                                    <button type="button" class="boton-icono boton-foto"
+                                            data-foto="fotoProducto.php?id=<?= $pro->id_producto ?>&amp;v=<?= htmlspecialchars($pro->foto) ?>"
+                                            data-titulo="<?= htmlspecialchars($pro->codigo . " · " . $pro->nombre) ?>"
+                                            title="Ver foto" aria-label="Ver la foto de <?= htmlspecialchars($pro->codigo) ?>"><?= icono("camara", 16) ?></button>
+                                <?php else: ?>
+                                    <span class="boton-icono sin-foto" title="Sin foto" aria-label="<?= htmlspecialchars($pro->codigo) ?> no tiene foto"><?= icono("camara", 16) ?></span>
+                                <?php endif; ?>
+                                <?php if (esAdmin()): ?>
+                                    <a href="editarProducto.php?id=<?= $pro->id_producto ?>" class="boton boton-claro boton-pequeno"><?= icono("editar", 15) ?> Editar</a>
+                                <?php endif; ?>
                                 <a href="movimientos.php?buscar=<?= urlencode($pro->codigo) ?>" class="boton-icono"
                                    title="Ver movimientos" aria-label="Ver movimientos de <?= htmlspecialchars($pro->codigo) ?>"><?= icono("movimientos", 16) ?></a>
-                                <a href="borrarProducto.php?id=<?= $pro->id_producto ?>" class="boton-icono peligro"
-                                   title="Borrar" aria-label="Borrar <?= htmlspecialchars($pro->codigo) ?>"><?= icono("borrar", 16) ?></a>
+                                <?php if (esAdmin()): ?>
+                                    <a href="borrarProducto.php?id=<?= $pro->id_producto ?>" class="boton-icono peligro"
+                                       title="Borrar" aria-label="Borrar <?= htmlspecialchars($pro->codigo) ?>"><?= icono("borrar", 16) ?></a>
+                                <?php endif; ?>
                             </div>
                         </td>
                     </tr>
@@ -174,5 +193,17 @@ foreach ($tproductos as $pro) {
         </span>
     </div>
 </section>
+
+<!-- VISOR DE FOTOS: un <dialog> que js/fotos.js abre con showModal().
+     Con showModal() el navegador lo pone ENCIMA de todo y oscurece el fondo (::backdrop, en estilos.css);
+     se cierra con la X, con la tecla Esc o pulsando fuera de la foto -->
+<dialog id="visor-foto" class="visor-foto" aria-labelledby="visor-titulo">
+    <button type="button" class="visor-cerrar" title="Cerrar (Esc)" aria-label="Cerrar la foto"><?= icono("cerrar", 20) ?></button>
+    <figure>
+        <img id="visor-imagen" src="" alt="">
+        <figcaption id="visor-titulo"></figcaption>
+    </figure>
+</dialog>
+<script src="../js/fotos.js"></script>
 
 <?php include __DIR__ . "/pie.php"; ?>

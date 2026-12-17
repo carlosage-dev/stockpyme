@@ -2,6 +2,7 @@
 require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
 require_once "modelo/Importador.php";
+soloAdmin();    // importar crea y cambia productos: solo administradores
 
 $ac = AccesoDatos::initModelo();
 $errores = [];

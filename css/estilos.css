@@ -208,13 +208,15 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 .tabla-fija td { overflow-wrap: anywhere; }        /* un texto muy largo (un email) baja de línea en vez de salirse */
 /* Si la ventana es estrecha, la tabla no aplasta la columna del nombre: se desliza de lado dentro del panel */
 .tabla-scroll { overflow-x: auto; }
-.tabla-productos { min-width: 1080px; }
+.tabla-productos { min-width: 1120px; }
 .tabla-movimientos { min-width: 960px; }
 .tabla-clientes { min-width: 1040px; }
 .tabla-presupuestos { min-width: 1100px; }
 .tabla-pedidos { min-width: 1060px; }
 .tabla-proveedores { min-width: 1080px; }
 .tabla-pedidos-proveedor { min-width: 960px; }
+.tabla-facturas { min-width: 1080px; }
+.tabla-usuarios { min-width: 820px; }
 
 /* Productos: Código | Nombre | Categoría | PVP | Stock | Mínimo | Estado | Acciones */
 .tabla-productos th:nth-child(1) { width: 110px; }
@@ -223,7 +225,7 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 .tabla-productos th:nth-child(5) { width: 125px; }
 .tabla-productos th:nth-child(6) { width: 95px; }
 .tabla-productos th:nth-child(7) { width: 135px; }
-.tabla-productos th:nth-child(8) { width: 195px; }
+.tabla-productos th:nth-child(8) { width: 240px; }
 
 /* Movimientos: Fecha | Producto | Tipo | Cantidad | Observaciones | Usuario */
 .tabla-movimientos th:nth-child(1) { width: 125px; }
@@ -289,9 +291,9 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
     content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
 }
 /* Rojo */
-.aviso, .estado-rechazado, .estado-cancelado, .tipo-salida { background: var(--rojo-suave); color: var(--rojo); border-color: var(--rojo-borde); }
+.aviso, .estado-rechazado, .estado-cancelado, .estado-vencida, .tipo-salida { background: var(--rojo-suave); color: var(--rojo); border-color: var(--rojo-borde); }
 /* Verde */
-.estado-aceptado, .estado-servido, .estado-recibido, .estado-correcto, .tipo-entrada, .etiqueta-nuevo { background: var(--verde-suave); color: var(--verde); border-color: var(--verde-borde); }
+.estado-aceptado, .estado-servido, .estado-recibido, .estado-correcto, .estado-cobrada, .tipo-entrada, .etiqueta-nuevo { background: var(--verde-suave); color: var(--verde); border-color: var(--verde-borde); }
 /* Gris */
 .estado-borrador, .estado-cerrado, .etiqueta-igual { background: #EEF1F5; color: var(--texto-2); border-color: var(--borde-cabecera); }
 /* Ámbar */
@@ -607,6 +609,69 @@ tr.fila-aviso > td { background: #FFFBEB; }
 }
 @media (max-width: 600px) {
     .tarjetas.tarjetas-4 { grid-template-columns: 1fr; }
+}
+
+/* =========================================================
+   FASE 10: USUARIOS, FOTOS DE PRODUCTO Y FACTURAS
+   ========================================================= */
+/* Facturas: Número (y su pedido debajo) | Fecha | Cliente | Vencimiento | Estado | Total | Acciones */
+.tabla-facturas th:nth-child(1) { width: 155px; }
+.tabla-facturas th:nth-child(2) { width: 120px; }
+.tabla-facturas th:nth-child(4) { width: 150px; }
+.tabla-facturas th:nth-child(5) { width: 180px; }
+.tabla-facturas th:nth-child(6) { width: 115px; }
+.tabla-facturas th:nth-child(7) { width: 155px; }
+.pedido-de-factura { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--texto-3); }
+
+/* Usuarios: Nombre | Email | Rol | Alta | Acciones */
+.tabla-usuarios th:nth-child(2) { width: 280px; }
+.tabla-usuarios th:nth-child(3) { width: 150px; }
+.tabla-usuarios th:nth-child(4) { width: 120px; }
+.tabla-usuarios th:nth-child(5) { width: 160px; }
+
+/* Huecos y botones de icono especiales */
+.boton-icono.hueco { visibility: hidden; }                       /* ocupa sitio pero no se ve (filas alineadas) */
+.boton-icono.sin-foto { opacity: 0.35; cursor: default; box-shadow: none; }
+.boton-icono.sin-foto:hover { background: white; }
+.boton-icono-hecho { color: var(--verde); border-color: var(--verde-borde); background: var(--verde-suave); }
+button.boton-icono { font: inherit; }
+
+/* Formulario de producto: miniatura de la foto + campo para subir otra */
+.campo-foto { display: flex; align-items: center; gap: 16px; }
+.miniatura-foto { width: 88px; height: 88px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--borde-campo); object-fit: cover; background: #F1F3F6; }
+.miniatura-vacia { display: flex; align-items: center; justify-content: center; color: #9CA3AF; }
+.campo-foto-datos { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.campo-foto-datos input[type="file"] { height: auto; padding: 8px; }
+.casilla { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--texto-2); cursor: pointer; }
+.casilla input { width: 16px; height: 16px; }
+
+/* VISOR DE FOTOS: <dialog> abierto con showModal().
+   ::backdrop es la capa que el navegador pone detrás del diálogo y delante de la página:
+   la oscurecemos y la desenfocamos un poco para que la foto destaque ("brillo apagado") */
+.visor-foto { padding: 0; border: none; background: transparent; max-width: min(92vw, 1100px); max-height: 92vh; overflow: visible; }
+.visor-foto::backdrop { background: rgba(10, 12, 16, 0.78); backdrop-filter: blur(3px); }
+.visor-foto figure { margin: 0; padding: 12px; background: white; border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+.visor-foto img { display: block; max-width: 100%; max-height: calc(92vh - 80px); margin: 0 auto; border-radius: 10px; object-fit: contain; }
+.visor-foto figcaption { padding: 12px 4px 2px; font-size: 14px; font-weight: 700; color: var(--texto); text-align: center; }
+.visor-cerrar { position: absolute; top: -14px; right: -14px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+                border: none; border-radius: 50%; background: white; color: var(--texto); cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.visor-cerrar:hover { background: #EEF1F5; }
+/* Al abrirse: aparece con un pequeño zoom y el fondo se oscurece poco a poco */
+.visor-foto[open] { animation: visor-entrar 0.18s ease-out; }
+.visor-foto[open]::backdrop { animation: visor-fondo 0.18s ease-out; }
+@keyframes visor-entrar { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes visor-fondo { from { opacity: 0; } to { opacity: 1; } }
+
+/* Facturas */
+.barra-estado-peligro { background: var(--rojo-suave); border-color: var(--rojo-borde); color: #7F1D1D; }
+.campo-fecha-cobro { width: 160px; height: 34px; }
+.resumen-factura { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; border-bottom: 1px solid var(--borde-claro); }
+.resumen-factura > div { display: flex; flex-direction: column; gap: 4px; }
+.importe-grande { font-size: 20px; color: var(--primario); }
+.dato-fijo { margin: 0; min-height: 42px; display: flex; align-items: center; }
+
+@media (max-width: 900px) {
+    .resumen-factura { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* =========================================================

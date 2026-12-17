@@ -24,7 +24,8 @@
     </div>
 <?php endif; ?>
 
-<form method="post" class="panel panel-estrecho">
+<!-- enctype="multipart/form-data": hace falta para poder enviar un archivo (la foto) en el formulario -->
+<form method="post" class="panel panel-estrecho" enctype="multipart/form-data">
     <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
 
     <div class="panel-cabecera">
@@ -94,6 +95,25 @@
             <label for="stock_minimo">Stock mínimo <span class="obligatorio">*</span></label>
             <input type="text" name="stock_minimo" id="stock_minimo" value="<?= htmlspecialchars($stock_minimo) ?>">
             <small>Si el stock baja de aquí, el producto sale marcado como "Bajo mínimo".</small>
+        </div>
+
+        <!-- FOTO (opcional): se ve en el listado con el botón de la cámara -->
+        <div class="campo campo-completo">
+            <label for="foto">Foto del producto</label>
+            <div class="campo-foto">
+                <?php if ($modoEdicion && $fotoAnterior != null): ?>
+                    <img src="fotoProducto.php?id=<?= $pro->id_producto ?>&amp;v=<?= htmlspecialchars($fotoAnterior) ?>" alt="Foto actual de <?= htmlspecialchars($codigo) ?>" class="miniatura-foto">
+                <?php else: ?>
+                    <span class="miniatura-foto miniatura-vacia"><?= icono("imagen", 26) ?></span>
+                <?php endif; ?>
+                <div class="campo-foto-datos">
+                    <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp">
+                    <small>JPG, PNG o WEBP de hasta 5 MB.<?= $modoEdicion && $fotoAnterior != null ? " Si eliges otra, sustituye a la actual." : "" ?></small>
+                    <?php if ($modoEdicion && $fotoAnterior != null): ?>
+                        <label class="casilla"><input type="checkbox" name="quitar_foto" value="1" <?= isset($_POST['quitar_foto']) ? 'checked' : '' ?>> Quitar la foto</label>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
     </div>
 

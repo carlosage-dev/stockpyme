@@ -13,6 +13,7 @@ define("EMPRESA_NIF", "B00000000");
 define("EMPRESA_DIRECCION", "C/ Ejemplo 12, 28001 Madrid");
 define("EMPRESA_TELEFONO", "910 000 000");
 define("EMPRESA_EMAIL", "ventas@example.com");
+define("EMPRESA_IBAN", "ES00 0000 0000 0000 0000 0000");   // cuenta donde te pagan las facturas por transferencia
 
 // Logo (PNG o JPG). __DIR__ es la carpeta de este archivo (app), así que el logo está en stockpyme/img/
 define("EMPRESA_LOGO", __DIR__ . "/../img/logo.png");

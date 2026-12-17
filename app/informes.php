@@ -47,7 +47,10 @@ foreach (array_values($porMes) as $i => $fila){
 $masSalidas = $ac->getProductosMasSalidas($desde, 10);
 
 // ===================== 3. VALOR DEL STOCK POR CATEGORÍA =====================
-$valorCategorias = $ac->getValorStockPorCategoria();
+// El administrador lo ve a precio de compra; un empleado no puede ver el coste, así que a precio de venta
+$precioValor = esAdmin() ? "precio_compra" : "precio_venta";
+$textoPrecio = esAdmin() ? "precio de compra" : "precio de venta";
+$valorCategorias = $ac->getValorStockPorCategoria($precioValor);
 $valorTotal = 0;
 $unidadesTotal = 0;
 foreach ($valorCategorias as $fila){

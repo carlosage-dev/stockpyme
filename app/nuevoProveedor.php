@@ -3,6 +3,7 @@ require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
 require_once "funciones.php";
 require_once "validacionProveedor.php";
+soloAdmin();    // Compras: solo administradores
 
 $ac = AccesoDatos::initModelo();
 

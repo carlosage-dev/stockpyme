@@ -5,6 +5,7 @@
 require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
 require_once "documentos.php";
+soloAdmin();    // Compras: solo administradores
 
 $ac = AccesoDatos::initModelo();
 $urlVolver = "pedidosProveedor.php";

@@ -107,6 +107,43 @@
     <?php endif; ?>
 </section>
 
+<!-- FACTURAS -->
+<section class="panel">
+    <div class="panel-cabecera">
+        <h2><?= icono("factura", 19) ?> Facturas</h2>
+        <span class="contador-panel"><?= count($tfacturas) ?></span>
+        <?php if ($pendienteCobro > 0): ?>
+            <div class="panel-cabecera-extra">
+                <span class="texto-fuerte">Pendiente de cobro: <?= euros($pendienteCobro) ?></span>
+            </div>
+        <?php endif; ?>
+    </div>
+    <?php if (count($tfacturas) == 0): ?>
+        <div class="vacio"><p>Este cliente todavía no tiene facturas.</p></div>
+    <?php else: ?>
+        <table>
+            <tr>
+                <th>Número</th>
+                <th>Fecha</th>
+                <th>Pedido</th>
+                <th>Vencimiento</th>
+                <th>Estado</th>
+                <th class="numero">Total</th>
+            </tr>
+            <?php foreach ($tfacturas as $fac): ?>
+                <tr>
+                    <td><a href="verFactura.php?id=<?= $fac->id_factura ?>" class="codigo"><?= htmlspecialchars($fac->numero) ?></a></td>
+                    <td class="texto-gris"><?= date("d/m/Y", strtotime($fac->fecha)) ?></td>
+                    <td><a href="verPedido.php?id=<?= $fac->id_pedido_cliente ?>" class="codigo"><?= htmlspecialchars($fac->numero_pedido) ?></a></td>
+                    <td class="texto-gris"><?= date("d/m/Y", strtotime($fac->vencimiento)) ?></td>
+                    <td><span class="estado estado-<?= $fac->estadoVisible() ?>"><?= $fac->textoEstado() ?></span></td>
+                    <td class="numero"><b><?= euros($fac->total) ?></b></td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    <?php endif; ?>
+</section>
+
 <!-- PRESUPUESTOS -->
 <section class="panel">
     <div class="panel-cabecera">

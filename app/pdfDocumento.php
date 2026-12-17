@@ -1,9 +1,10 @@
 <?php
 // =====================================================================
-// PDF de un presupuesto, de un pedido de cliente o de un pedido a proveedor, con la librería Dompdf
+// PDF de un presupuesto, de un pedido de cliente, de un pedido a proveedor o de una factura, con la librería Dompdf
 //   pdfDocumento.php?tipo=presupuesto&id=3               -> se abre en el navegador
 //   pdfDocumento.php?tipo=pedido&id=5&descargar=1        -> se descarga como archivo
-//   pdfDocumento.php?tipo=compra&id=2                    -> pedido a proveedor (PC-0002/2026)
+//   pdfDocumento.php?tipo=compra&id=2                    -> pedido a proveedor (PC-0002/2026), solo administradores
+//   pdfDocumento.php?tipo=factura&id=1                   -> factura (FAC-0001/2026)
 // Es GET porque solo CONSULTA datos (no modifica nada)
 // =====================================================================
 require_once "sesion.php";
@@ -22,13 +23,18 @@ $urlVolver = "presupuestos.php";
 $tipo = $_GET['tipo'] ?? "";
 $id = $_GET['id'] ?? "";
 
-if (!in_array($tipo, ["presupuesto", "pedido", "compra"]) || !ctype_digit($id)){
+if (!in_array($tipo, ["presupuesto", "pedido", "compra", "factura"]) || !ctype_digit($id)){
     $mensajeError = "DOCUMENTO NO VÁLIDO";
     include "vistas/verError.php";
     exit();
 }
 
-// El mismo PDF sirve para los tres tipos: solo cambia de dónde salen los datos
+// Los pedidos a proveedor llevan precios de compra: los empleados no los pueden ver
+if ($tipo == "compra"){
+    soloAdmin();
+}
+
+// El mismo PDF sirve para los cuatro tipos: solo cambia de dónde salen los datos
 if ($tipo == "presupuesto"){
     $doc = $ac->getPresupuesto($id);
     $lineas = $doc ? $ac->getLineasPresupuesto($id) : [];
@@ -36,6 +42,10 @@ if ($tipo == "presupuesto"){
     $urlVolver = "pedidos.php";
     $doc = $ac->getPedidoCliente($id);
     $lineas = $doc ? $ac->getLineasPedidoCliente($id) : [];
+} else if ($tipo == "factura"){
+    $urlVolver = "facturas.php";
+    $doc = $ac->getFactura($id);
+    $lineas = $doc ? $ac->getLineasFactura($id) : [];
 } else {
     $urlVolver = "pedidosProveedor.php";
     $doc = $ac->getPedidoProveedor($id);

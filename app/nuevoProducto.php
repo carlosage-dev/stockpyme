@@ -2,6 +2,8 @@
 require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
 require_once "validacionProducto.php";
+require_once "funciones.php";
+soloAdmin();    // los empleados no pueden crear, cambiar ni borrar productos
 
 $ac = AccesoDatos::initModelo();
 $tcategorias = $ac->getCategorias();
@@ -31,10 +33,20 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
     $stock = trim($_POST['stock'] ?? "");
     $stock_minimo = trim($_POST['stock_minimo'] ?? "");
 
-    // 2. VALIDAR
+    // 2. VALIDAR (también la foto, si han elegido una)
     $errores = validarProducto($ac, $codigo, $nombre, $precio_compra, $precio_venta, $stock, $stock_minimo, $id_proveedor);
+    $extensionFoto = comprobarFotoSubida("foto", $errores);
 
-    // 3. SI NO HAY ERRORES, GUARDAR
+    // 3. SI NO HAY ERRORES, GUARDAR (primero la foto en fotos/ y luego el producto en la BD)
+    $foto = null;
+    if (count($errores) == 0 && $extensionFoto != ""){
+        $foto = guardarFotoSubida("foto", $extensionFoto);
+        if ($foto === false){
+            $foto = null;
+            $errores[] = "No se ha podido guardar la foto";
+        }
+    }
+
     if (count($errores) == 0){
         $pro = new Producto();
         $pro->codigo = $codigo;
@@ -45,12 +57,19 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
         $pro->precio_venta = $precio_venta;
         $pro->stock = $stock;
         $pro->stock_minimo = $stock_minimo;
+        $pro->foto = $foto;
 
         if ($ac->insertarProducto($pro)){
             header("Location: productos.php?alta=ok");
             exit();
         }
+        borrarFotoProducto($foto);     // el producto no se ha guardado: su foto sobra
         $errores[] = "No se ha podido guardar el producto";
+    }
+
+    // Por seguridad, el navegador no vuelve a rellenar un campo de archivo: hay que elegirla otra vez
+    if (count($errores) > 0 && $extensionFoto != ""){
+        $errores[] = "Vuelve a elegir la foto: cuando hay errores hay que seleccionarla otra vez";
     }
 }
 

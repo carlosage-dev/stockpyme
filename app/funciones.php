@@ -79,3 +79,61 @@ function nifValido(string $nif): bool {
     // CIF: de momento solo comprobamos el formato
     return preg_match('/^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$/', $nif) == 1;
 }
+
+// ===================== FOTOS DE PRODUCTO =====================
+// Las fotos se guardan en la carpeta fotos/ (fuera de app/) con un nombre aleatorio,
+// y en la BD solo el nombre del archivo. La carpeta está cerrada con .htaccess
+// ("Require all denied"): las fotos solo se ven a través de fotoProducto.php, que pide sesión.
+const CARPETA_FOTOS = __DIR__ . "/../fotos/";
+const TAMANO_MAXIMO_FOTO = 5 * 1024 * 1024;     // 5 MB
+
+// Mira si en el formulario se ha subido una foto ($_FILES[$campo]) y si es válida.
+// Devuelve la extensión con la que se guardará ("jpg", "png" o "webp"),
+// o "" si no se ha subido ninguna o si no vale (en ese caso añade el motivo a $errores)
+function comprobarFotoSubida(string $campo, array &$errores): string {
+    $archivo = $_FILES[$campo] ?? null;
+
+    if ($archivo == null || $archivo['error'] == UPLOAD_ERR_NO_FILE){
+        return "";      // no han elegido ninguna foto: no pasa nada
+    }
+    // Más grande de lo que deja subir PHP (upload_max_filesize en php.ini; en XAMPP viene a 40M)
+    if ($archivo['error'] == UPLOAD_ERR_INI_SIZE || $archivo['error'] == UPLOAD_ERR_FORM_SIZE){
+        $errores[] = "La foto pesa más de lo que deja subir PHP (" . ini_get("upload_max_filesize") . "). Elige una más pequeña";
+        return "";
+    }
+    if ($archivo['size'] > TAMANO_MAXIMO_FOTO){
+        $errores[] = "La foto pesa demasiado: como mucho 5 MB";
+        return "";
+    }
+    if ($archivo['error'] != UPLOAD_ERR_OK){
+        $errores[] = "No se ha podido subir la foto. Inténtalo otra vez";
+        return "";
+    }
+
+    // No me fío del nombre ni del tipo que manda el navegador: miro el CONTENIDO del archivo.
+    // getimagesize() devuelve false si no es una imagen de verdad
+    $info = @getimagesize($archivo['tmp_name']);
+    $extensiones = [IMAGETYPE_JPEG => "jpg", IMAGETYPE_PNG => "png", IMAGETYPE_WEBP => "webp"];
+    if ($info === false || !isset($extensiones[$info[2]])){
+        $errores[] = "La foto tiene que ser una imagen JPG, PNG o WEBP";
+        return "";
+    }
+    return $extensiones[$info[2]];
+}
+
+// Mueve la foto subida a fotos/ con un nombre aleatorio (a3f09c1b2d4e5f60.jpg).
+// Devuelve ese nombre, o false si no se ha podido guardar
+function guardarFotoSubida(string $campo, string $extension): string|false {
+    $nombre = bin2hex(random_bytes(8)) . "." . $extension;
+    if (move_uploaded_file($_FILES[$campo]['tmp_name'], CARPETA_FOTOS . $nombre)){
+        return $nombre;
+    }
+    return false;
+}
+
+// Borra del disco la foto de un producto (si tiene). basename() quita cualquier "../" por seguridad
+function borrarFotoProducto($nombre): void {
+    if ($nombre != null && is_file(CARPETA_FOTOS . basename($nombre))){
+        unlink(CARPETA_FOTOS . basename($nombre));
+    }
+}

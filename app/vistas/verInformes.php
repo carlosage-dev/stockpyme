@@ -17,7 +17,7 @@
         <div class="tarjeta-cabecera"><span class="tarjeta-icono"><?= icono("euro", 17) ?></span> Valor del stock</div>
         <div class="tarjeta-cuerpo">
             <span class="tarjeta-numero"><?= euros($valorTotal) ?></span>
-            <span class="tarjeta-texto">a precio de compra · <?= $unidadesTotal ?> unidades</span>
+            <span class="tarjeta-texto">a <?= $textoPrecio ?> · <?= $unidadesTotal ?> unidades</span>
         </div>
     </div>
     <div class="tarjeta">
@@ -107,7 +107,7 @@
     <section class="panel">
         <div class="panel-cabecera">
             <h2><?= icono("euro", 19) ?> Valor del stock por categoría</h2>
-            <span class="panel-nota">Stock × precio de compra · hoy</span>
+            <span class="panel-nota">Stock × <?= $textoPrecio ?> · hoy</span>
         </div>
         <div class="panel-cuerpo">
             <?php if ($valorTotal > 0): ?>
@@ -173,7 +173,7 @@
     <div class="panel-cuerpo rejilla-exportar">
         <div class="bloque-exportar">
             <h3>Inventario</h3>
-            <p>Todos los productos con su categoría, proveedor, stock, mínimo, precios y lo que vale su stock.</p>
+            <p><?= esAdmin() ? "Todos los productos con su categoría, proveedor, stock, mínimo, precios y lo que vale su stock." : "Todos los productos con su categoría, stock, mínimo, precio de venta y lo que vale su stock." ?></p>
             <a href="exportarInventario.php" class="boton boton-claro"><?= icono("descargar", 17) ?> Descargar inventario</a>
         </div>
         <form method="get" action="exportarMovimientos.php" class="bloque-exportar">

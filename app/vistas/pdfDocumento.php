@@ -1,13 +1,25 @@
 <?php
-// PLANTILLA DEL PDF (presupuestos, pedidos de cliente y pedidos a proveedor). La convierte en PDF pdfDocumento.php
-// Necesita: $tipo ("presupuesto", "pedido" o "compra"), $doc (Presupuesto, PedidoCliente o PedidoProveedor),
+// PLANTILLA DEL PDF (presupuestos, pedidos de cliente, pedidos a proveedor y facturas). La convierte en PDF pdfDocumento.php
+// Necesita: $tipo ("presupuesto", "pedido", "compra" o "factura"), $doc (Presupuesto, PedidoCliente, PedidoProveedor o Factura),
 //           $lineas, $totales y $logo
 //
 // OJO: Dompdf entiende CSS sencillo (como el de hace unos años): nada de flex ni grid.
 // Por eso todo se coloca con TABLAS, y los estilos van aquí dentro (no lee estilos.css).
 $esPresupuesto = ($tipo == "presupuesto");
 $esCompra = ($tipo == "compra");      // pedido a proveedor: en la caja va el proveedor en vez del cliente
-$tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compra" => "PEDIDO DE COMPRA"][$tipo];
+$esFactura = ($tipo == "factura");
+$tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compra" => "PEDIDO DE COMPRA", "factura" => "FACTURA"][$tipo];
+
+// En la factura, el IVA se desglosa por tipo: base, % y cuota de cada uno (lo pide la ley)
+$basesPorTipo = [];
+if ($esFactura){
+    foreach ($lineas as $linea){
+        if ($linea['tipo'] != "observacion"){
+            $tipoIva = (string) (float) $linea['iva'];
+            $basesPorTipo[$tipoIva] = ($basesPorTipo[$tipoIva] ?? 0) + importeLinea($linea);
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -61,6 +73,16 @@ $tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compr
     .firma { margin-top: 30px; page-break-inside: avoid; }
     .firma td { width: 50%; padding-right: 20px; font-size: 8pt; color: #555; }
     .firma .raya { border-bottom: 0.75pt solid #999; height: 45px; }
+
+    /* Factura: desglose del IVA (a la izquierda de los totales) y forma de pago */
+    .bloque-final { margin-top: 12px; }
+    .bloque-final td.izquierda { width: 55%; padding-right: 16px; }
+    .desglose th { background: #eef2f6; color: #444; font-size: 7.5pt; padding: 4px 5px; text-align: left; }
+    .desglose th.numero { text-align: right; }
+    .desglose td { padding: 4px 5px; border-bottom: 0.5pt solid #e2e8f0; }
+    .bloque-final .totales { width: 100%; margin: 0; }
+    .pago { margin-top: 10px; padding: 8px 10px; border: 0.75pt solid #d5dde6; }
+    .pago h4 { margin: 0 0 4px; font-size: 7.5pt; color: #666; text-transform: uppercase; }
 
     /* Pie fijo: se repite en todas las páginas (bottom negativo = dentro del margen de abajo) */
     #pie { position: fixed; bottom: -14mm; left: 0; right: 0; height: 8mm; font-size: 7.5pt; color: #777;
@@ -118,7 +140,7 @@ $tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compr
         </td>
         <td class="hueco"></td>
         <td class="caja">
-            <h4>Datos del <?= $esPresupuesto ? "presupuesto" : "pedido" ?></h4>
+            <h4>Datos <?= $esFactura ? "de la factura" : ($esPresupuesto ? "del presupuesto" : "del pedido") ?></h4>
             <table class="datos">
                 <tr>
                     <td class="etiqueta">Número</td>
@@ -132,6 +154,15 @@ $tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compr
                     <tr>
                         <td class="etiqueta">Válido hasta</td>
                         <td><?= date("d/m/Y", strtotime($doc->fechaValidez())) ?> (<?= $doc->validez_dias ?> días)</td>
+                    </tr>
+                <?php elseif ($esFactura): ?>
+                    <tr>
+                        <td class="etiqueta">Vencimiento</td>
+                        <td><?= date("d/m/Y", strtotime($doc->vencimiento)) ?></td>
+                    </tr>
+                    <tr>
+                        <td class="etiqueta">Su pedido</td>
+                        <td><?= htmlspecialchars($doc->numero_pedido) ?></td>
                     </tr>
                 <?php elseif (!$esCompra && $doc->vieneDePresupuesto()): ?>
                     <tr>
@@ -177,6 +208,37 @@ $tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compr
     </tbody>
 </table>
 
+<?php if ($esFactura): ?>
+<!-- FACTURA: desglose del IVA a la izquierda y totales a la derecha -->
+<table class="bloque-final">
+    <tr>
+        <td class="izquierda">
+            <table class="desglose">
+                <tr>
+                    <th>Tipo de IVA</th>
+                    <th class="numero">Base imponible</th>
+                    <th class="numero">Cuota</th>
+                </tr>
+                <?php foreach ($totales['ivas'] as $tipoIva => $importeIva): ?>
+                    <tr>
+                        <td><?= $tipoIva ?> %</td>
+                        <td class="numero"><?= euros($basesPorTipo[$tipoIva]) ?></td>
+                        <td class="numero"><?= euros($importeIva) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+            <div class="pago">
+                <h4>Forma de pago</h4>
+                <?= htmlspecialchars($doc->textoFormaPago()) ?>, con vencimiento el <?= date("d/m/Y", strtotime($doc->vencimiento)) ?>.
+                <?php if ($doc->forma_pago == "transferencia"): ?>
+                    <br>IBAN: <?= htmlspecialchars(EMPRESA_IBAN) ?>
+                    <br>Concepto: <?= htmlspecialchars($doc->numero) ?>
+                <?php endif; ?>
+            </div>
+        </td>
+        <td>
+<?php endif; ?>
+
 <!-- TOTALES -->
 <table class="totales">
     <tr>
@@ -194,6 +256,12 @@ $tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compr
         <td class="numero"><?= euros($totales['total']) ?></td>
     </tr>
 </table>
+
+<?php if ($esFactura): ?>
+        </td>
+    </tr>
+</table>
+<?php endif; ?>
 
 <?php if ($doc->condiciones != null): ?>
     <div class="condiciones">

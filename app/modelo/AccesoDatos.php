@@ -9,6 +9,7 @@ require_once __DIR__ . "/Presupuesto.php";
 require_once __DIR__ . "/PedidoCliente.php";
 require_once __DIR__ . "/Proveedor.php";
 require_once __DIR__ . "/PedidoProveedor.php";
+require_once __DIR__ . "/Factura.php";
 
 /*
  * Acceso a datos con BD y Patrón Singleton
@@ -171,9 +172,9 @@ class AccesoDatos {
     // Inserta un producto nuevo. Devuelve true si se ha insertado
     public function insertarProducto(Producto $pro): bool {
         $stmt = $this->dbh->prepare("insert into productos
-                                     (codigo, nombre, id_categoria, id_proveedor, precio_compra, precio_venta, stock, stock_minimo)
+                                     (codigo, nombre, id_categoria, id_proveedor, precio_compra, precio_venta, stock, stock_minimo, foto)
                                      values
-                                     (:codigo, :nombre, :id_categoria, :id_proveedor, :precio_compra, :precio_venta, :stock, :stock_minimo)");
+                                     (:codigo, :nombre, :id_categoria, :id_proveedor, :precio_compra, :precio_venta, :stock, :stock_minimo, :foto)");
         $stmt->bindValue(":codigo", $pro->codigo);
         $stmt->bindValue(":nombre", $pro->nombre);
         $stmt->bindValue(":id_categoria", $pro->id_categoria);
@@ -182,6 +183,7 @@ class AccesoDatos {
         $stmt->bindValue(":precio_venta", $pro->precio_venta);
         $stmt->bindValue(":stock", $pro->stock);
         $stmt->bindValue(":stock_minimo", $pro->stock_minimo);
+        $stmt->bindValue(":foto", $pro->foto);
         $stmt->execute();
         return $stmt->rowCount() === 1;
     }
@@ -196,7 +198,8 @@ class AccesoDatos {
                                         precio_compra = :precio_compra,
                                         precio_venta = :precio_venta,
                                         stock = :stock,
-                                        stock_minimo = :stock_minimo
+                                        stock_minimo = :stock_minimo,
+                                        foto = :foto
                                      where id_producto = :id_producto");
         $stmt->bindValue(":codigo", $pro->codigo);
         $stmt->bindValue(":nombre", $pro->nombre);
@@ -206,6 +209,7 @@ class AccesoDatos {
         $stmt->bindValue(":precio_venta", $pro->precio_venta);
         $stmt->bindValue(":stock", $pro->stock);
         $stmt->bindValue(":stock_minimo", $pro->stock_minimo);
+        $stmt->bindValue(":foto", $pro->foto);
         $stmt->bindValue(":id_producto", $pro->id_producto);
         return $stmt->execute();
     }
@@ -222,11 +226,13 @@ class AccesoDatos {
         $stmt->execute();
         $num_lineas = $stmt->fetchColumn();
 
-        // Líneas de pedidos de cliente + líneas de pedidos a proveedor
+        // Líneas de pedidos de cliente + líneas de pedidos a proveedor + líneas de factura
         $stmt = $this->dbh->prepare("select (select count(*) from lineas_pedido_cliente where id_producto = :id1)
-                                          + (select count(*) from lineas_pedido_proveedor where id_producto = :id2)");
+                                          + (select count(*) from lineas_pedido_proveedor where id_producto = :id2)
+                                          + (select count(*) from lineas_factura where id_producto = :id3)");
         $stmt->bindValue(":id1", $id_producto);
         $stmt->bindValue(":id2", $id_producto);
+        $stmt->bindValue(":id3", $id_producto);
         $stmt->execute();
         $num_pedidos = $stmt->fetchColumn();
 
@@ -367,6 +373,72 @@ class AccesoDatos {
         $stmt->bindValue(":email", $usu->email);
         $stmt->bindValue(":password_hash", $usu->password_hash);
         $stmt->bindValue(":rol", $usu->rol);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Devuelve el usuario con ese id, o false si no existe
+    public function getUsuario(int $id_usuario){
+        $usu = false;
+        $stmt = $this->dbh->prepare("select * from usuarios where id_usuario = :id_usuario");
+        $stmt->bindValue(":id_usuario", $id_usuario);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Usuario');
+        if ($stmt->execute()){
+            $usu = $stmt->fetch();
+        }
+        return $usu;
+    }
+
+    // Todos los usuarios: primero los administradores y luego por nombre
+    public function getUsuarios(): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select * from usuarios order by rol = 'admin' desc, nombre");
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Usuario');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // true si ya hay OTRO usuario con ese email ($id_excluir = el que se está editando)
+    public function existeEmail(string $email, int $id_excluir = 0): bool {
+        $stmt = $this->dbh->prepare("select count(*) from usuarios
+                                     where email = :email and id_usuario <> :id_excluir");
+        $stmt->bindValue(":email", $email);
+        $stmt->bindValue(":id_excluir", $id_excluir);
+        $stmt->execute();
+        return $stmt->fetchColumn() > 0;
+    }
+
+    // Cuántos administradores hay (siempre tiene que quedar al menos uno)
+    public function contarAdmins(): int {
+        $stmt = $this->dbh->prepare("select count(*) from usuarios where rol = 'admin'");
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    // Modifica nombre, email y rol. La contraseña solo cambia si $usu->password_hash no está vacío
+    public function modificarUsuario(Usuario $usu): bool {
+        $sql = "update usuarios set nombre = :nombre, email = :email, rol = :rol";
+        if ($usu->password_hash != ""){
+            $sql .= ", password_hash = :password_hash";
+        }
+        $stmt = $this->dbh->prepare($sql . " where id_usuario = :id_usuario");
+        $stmt->bindValue(":nombre", $usu->nombre);
+        $stmt->bindValue(":email", $usu->email);
+        $stmt->bindValue(":rol", $usu->rol);
+        if ($usu->password_hash != ""){
+            $stmt->bindValue(":password_hash", $usu->password_hash);
+        }
+        $stmt->bindValue(":id_usuario", $usu->id_usuario);
+        return $stmt->execute();
+    }
+
+    // Borra un usuario. Sus movimientos, documentos e importaciones se quedan
+    // (las claves ajenas a usuarios son ON DELETE SET NULL: pierden el "quién lo hizo")
+    public function borrarUsuario(int $id_usuario): bool {
+        $stmt = $this->dbh->prepare("delete from usuarios where id_usuario = :id_usuario");
+        $stmt->bindValue(":id_usuario", $id_usuario);
         $stmt->execute();
         return $stmt->rowCount() === 1;
     }
@@ -920,7 +992,7 @@ class AccesoDatos {
     // FOR UPDATE bloquea la lectura hasta el commit: si dos personas guardan a la vez,
     // la segunda espera y obtiene el número siguiente. Se usa DENTRO de una transacción.
     private function siguienteNumero(string $tabla, int $anio): array {
-        $prefijos = ["presupuestos" => "PTTO", "pedidos_cliente" => "PED", "pedidos_proveedor" => "PC"];
+        $prefijos = ["presupuestos" => "PTTO", "pedidos_cliente" => "PED", "pedidos_proveedor" => "PC", "facturas" => "FAC"];
         if (!isset($prefijos[$tabla])){
             throw new PDOException("Tabla de documentos no permitida");
         }
@@ -1142,9 +1214,10 @@ class AccesoDatos {
     // Busca pedidos por número, cliente, NIF o número del presupuesto, y por estado ("" = todos)
     public function buscarPedidosCliente(string $texto, string $estado): array {
         $tablaresu = [];
-        $sql = "select pc.*, p.numero as numero_presupuesto
+        $sql = "select pc.*, p.numero as numero_presupuesto, f.id_factura, f.numero as numero_factura
                 from pedidos_cliente pc
                 left join presupuestos p on p.id_presupuesto = pc.id_presupuesto
+                left join facturas f on f.id_pedido_cliente = pc.id_pedido_cliente
                 where 1 = 1";
         $parametros = [];
 
@@ -1208,9 +1281,11 @@ class AccesoDatos {
     // Devuelve un pedido por su id (con el número de su presupuesto, si viene de uno), o false
     public function getPedidoCliente(int $id_pedido){
         $ped = false;
-        $stmt = $this->dbh->prepare("select pc.*, p.numero as numero_presupuesto
+        $stmt = $this->dbh->prepare("select pc.*, p.numero as numero_presupuesto,
+                                            f.id_factura, f.numero as numero_factura
                                      from pedidos_cliente pc
                                      left join presupuestos p on p.id_presupuesto = pc.id_presupuesto
+                                     left join facturas f on f.id_pedido_cliente = pc.id_pedido_cliente
                                      where pc.id_pedido_cliente = :id_pedido");
         $stmt->bindValue(":id_pedido", $id_pedido);
         $stmt->setFetchMode(PDO::FETCH_CLASS, 'PedidoCliente');
@@ -1919,9 +1994,14 @@ class AccesoDatos {
     }
 
     // Lo que vale el stock de cada categoría a precio de compra (stock x precio_compra), de más a menos
-    public function getValorStockPorCategoria(): array {
+    //   $precio: "precio_compra" (lo que nos costó, para el administrador) o "precio_venta" (PVP, para los empleados)
+    //   El nombre de la columna va pegado en el SQL, por eso solo se aceptan esos dos
+    public function getValorStockPorCategoria(string $precio = "precio_compra"): array {
+        if (!in_array($precio, ["precio_compra", "precio_venta"])){
+            $precio = "precio_compra";
+        }
         $stmt = $this->dbh->prepare("select coalesce(c.nombre, 'Sin categoría') as categoria,
-                                            sum(p.stock * p.precio_compra) as valor,
+                                            sum(p.stock * p.$precio) as valor,
                                             sum(p.stock) as unidades
                                      from productos p
                                      left join categorias c on p.id_categoria = c.id_categoria
@@ -1973,6 +2053,225 @@ class AccesoDatos {
                                      order by p.codigo");
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+
+    // ===================== FACTURAS =====================
+
+    // Condición SQL de cada pestaña del listado ("vencida" no se guarda: se calcula con la fecha de hoy)
+    private function sqlEstadoFactura(string $estado): string {
+        $condiciones = [
+            "pendiente" => "f.estado = 'pendiente' and f.vencimiento >= curdate()",
+            "vencida"   => "f.estado = 'pendiente' and f.vencimiento < curdate()",
+            "cobrada"   => "f.estado = 'cobrada'",
+        ];
+        return $condiciones[$estado];
+    }
+
+    // Crea la factura de un pedido SERVIDO, en una TRANSACCIÓN
+    //   $datos: cliente_nif, cliente_direccion (pueden venir completados a mano), vencimiento, forma_pago
+    //   $totales: lo que devuelve calcularTotales() con las líneas del pedido
+    // Devuelve el id de la factura, o false si no se puede (no está servido, ya tiene factura...)
+    public function crearFacturaDesdePedido(int $id_pedido, array $datos, array $totales, int $id_usuario){
+        try {
+            $this->dbh->beginTransaction();
+
+            // 1. Bloqueo el pedido (FOR UPDATE) y compruebo que está servido y sin factura
+            $stmt = $this->dbh->prepare("select estado,
+                                                (select count(*) from facturas f where f.id_pedido_cliente = pc.id_pedido_cliente) as facturas
+                                         from pedidos_cliente pc
+                                         where pc.id_pedido_cliente = :id_pedido for update");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            $fila = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$fila || $fila['estado'] != "servido" || $fila['facturas'] > 0){
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            // 2. Número: la fecha de la factura es hoy, así que el año también
+            $anio = (int) date("Y");
+            [$secuencia, $numero] = $this->siguienteNumero("facturas", $anio);
+
+            // 3. Cabecera: copia del pedido + NIF/dirección (completados si faltaban) + vencimiento y totales
+            $stmt = $this->dbh->prepare("insert into facturas
+                    (anio, secuencia, numero, fecha, vencimiento, forma_pago, estado, id_pedido_cliente, id_cliente,
+                     cliente_nombre, cliente_nif, cliente_direccion, cliente_email, cliente_telefono,
+                     condiciones, base, cuota_iva, total, id_usuario)
+                select :anio, :secuencia, :numero, curdate(), :vencimiento, :forma_pago, 'pendiente', id_pedido_cliente, id_cliente,
+                       cliente_nombre, :nif, :direccion, cliente_email, cliente_telefono,
+                       condiciones, :base, :cuota_iva, :total, :id_usuario
+                from pedidos_cliente
+                where id_pedido_cliente = :id_pedido");
+            $stmt->bindValue(":anio", $anio);
+            $stmt->bindValue(":secuencia", $secuencia);
+            $stmt->bindValue(":numero", $numero);
+            $stmt->bindValue(":vencimiento", $datos['vencimiento']);
+            $stmt->bindValue(":forma_pago", $datos['forma_pago']);
+            $stmt->bindValue(":nif", $datos['cliente_nif']);
+            $stmt->bindValue(":direccion", $datos['cliente_direccion']);
+            $stmt->bindValue(":base", $totales['base']);
+            $stmt->bindValue(":cuota_iva", array_sum($totales['ivas']));
+            $stmt->bindValue(":total", $totales['total']);
+            $stmt->bindValue(":id_usuario", $id_usuario);
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            $id_factura = (int) $this->dbh->lastInsertId();
+
+            // 4. Líneas: las del pedido, en el mismo orden
+            $stmt = $this->dbh->prepare("insert into lineas_factura
+                    (id_factura, orden, tipo, id_producto, codigo, descripcion, cantidad, precio_unitario, descuento, iva)
+                select :id_factura, orden, tipo, id_producto, codigo, descripcion, cantidad, precio_unitario, descuento, iva
+                from lineas_pedido_cliente
+                where id_pedido_cliente = :id_pedido");
+            $stmt->bindValue(":id_factura", $id_factura);
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+
+            $this->dbh->commit();
+            return $id_factura;
+
+        } catch (PDOException $e){
+            // Por ejemplo, si dos personas pulsan a la vez: el UNIQUE de id_pedido_cliente lo impide
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Una factura con el número de su pedido, o false si no existe
+    public function getFactura(int $id_factura){
+        $fac = false;
+        $stmt = $this->dbh->prepare("select f.*, pc.numero as numero_pedido
+                                     from facturas f
+                                     join pedidos_cliente pc on pc.id_pedido_cliente = f.id_pedido_cliente
+                                     where f.id_factura = :id_factura");
+        $stmt->bindValue(":id_factura", $id_factura);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Factura');
+        if ($stmt->execute()){
+            $fac = $stmt->fetch();
+        }
+        return $fac;
+    }
+
+    // Líneas de una factura en su orden (arrays, igual que las de los pedidos)
+    public function getLineasFactura(int $id_factura): array {
+        $stmt = $this->dbh->prepare("select * from lineas_factura
+                                     where id_factura = :id_factura
+                                     order by orden");
+        $stmt->bindValue(":id_factura", $id_factura);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Busca facturas por número, cliente, NIF o número de pedido, y por estado
+    //   $estado: "" (todas), "pendiente" (sin cobrar y en plazo), "vencida" o "cobrada"
+    public function buscarFacturas(string $texto, string $estado): array {
+        $tablaresu = [];
+        $sql = "select f.*, pc.numero as numero_pedido
+                from facturas f
+                join pedidos_cliente pc on pc.id_pedido_cliente = f.id_pedido_cliente
+                where 1 = 1";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " and (f.numero like :texto1 or f.cliente_nombre like :texto2 or f.cliente_nif like :texto3 or pc.numero like :texto4)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+            $parametros[":texto4"] = $patron;
+        }
+
+        if ($estado != ""){
+            $sql .= " and " . $this->sqlEstadoFactura($estado);
+        }
+
+        $sql .= " order by f.anio desc, f.secuencia desc";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Factura');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Para las pestañas: cuántas facturas hay en cada estado (con la búsqueda aplicada)
+    public function contarFacturasPorEstado(string $texto): array {
+        $sql = "select coalesce(sum(" . $this->sqlEstadoFactura("pendiente") . "), 0) as pendiente,
+                       coalesce(sum(" . $this->sqlEstadoFactura("vencida") . "), 0) as vencida,
+                       coalesce(sum(" . $this->sqlEstadoFactura("cobrada") . "), 0) as cobrada
+                from facturas f
+                join pedidos_cliente pc on pc.id_pedido_cliente = f.id_pedido_cliente";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " where (f.numero like :texto1 or f.cliente_nombre like :texto2 or f.cliente_nif like :texto3 or pc.numero like :texto4)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+            $parametros[":texto4"] = $patron;
+        }
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->execute();
+        return array_map("intval", $stmt->fetch(PDO::FETCH_ASSOC));
+    }
+
+    // Tarjetas de resumen: lo pendiente de cobro, lo vencido y lo facturado este mes
+    public function resumenFacturas(): array {
+        $stmt = $this->dbh->prepare("select
+                    coalesce(sum(case when f.estado = 'pendiente' then f.total end), 0) as pendiente,
+                    coalesce(sum(case when " . $this->sqlEstadoFactura("vencida") . " then f.total end), 0) as vencido,
+                    coalesce(sum(" . $this->sqlEstadoFactura("vencida") . "), 0) as num_vencidas,
+                    coalesce(sum(case when f.fecha >= date_format(curdate(), '%Y-%m-01') then f.total end), 0) as mes,
+                    coalesce(sum(f.fecha >= date_format(curdate(), '%Y-%m-01')), 0) as num_mes
+                from facturas f");
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // Marca una factura como cobrada en esa fecha. Solo si estaba pendiente
+    // (el "where estado" evita cobrarla dos veces si dos personas pulsan a la vez)
+    public function cobrarFactura(int $id_factura, string $fecha_cobro): bool {
+        $stmt = $this->dbh->prepare("update facturas set estado = 'cobrada', fecha_cobro = :fecha_cobro
+                                     where id_factura = :id_factura and estado = 'pendiente'");
+        $stmt->bindValue(":fecha_cobro", $fecha_cobro);
+        $stmt->bindValue(":id_factura", $id_factura);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Deshace el cobro (por si se marcó por error): vuelve a pendiente
+    public function anularCobroFactura(int $id_factura): bool {
+        $stmt = $this->dbh->prepare("update facturas set estado = 'pendiente', fecha_cobro = null
+                                     where id_factura = :id_factura and estado = 'cobrada'");
+        $stmt->bindValue(":id_factura", $id_factura);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Facturas de un cliente, de la más reciente a la más antigua
+    public function getFacturasDeCliente(int $id_cliente): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select f.*, pc.numero as numero_pedido
+                                     from facturas f
+                                     join pedidos_cliente pc on pc.id_pedido_cliente = f.id_pedido_cliente
+                                     where f.id_cliente = :id_cliente
+                                     order by f.anio desc, f.secuencia desc");
+        $stmt->bindValue(":id_cliente", $id_cliente);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Factura');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
     }
 
 }

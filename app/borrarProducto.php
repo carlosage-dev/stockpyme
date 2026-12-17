@@ -1,6 +1,8 @@
 <?php
 require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
+require_once "funciones.php";
+soloAdmin();    // los empleados no pueden crear, cambiar ni borrar productos
 
 $ac = AccesoDatos::initModelo();
 
@@ -31,6 +33,7 @@ if ($ac->tieneHistorial($id_producto)){
 if ($_SERVER['REQUEST_METHOD'] == "POST"){
     // POST: el usuario ha confirmado, borramos
     if ($ac->borrarProducto($id_producto)){
+        borrarFotoProducto($pro->foto);     // y su foto del disco, si tenía
         header("Location: productos.php?borrado=ok");
         exit();
     }

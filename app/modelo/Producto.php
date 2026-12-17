@@ -19,6 +19,8 @@ class Producto {
 
     private $stock_minimo;
 
+    private $foto;              // nombre del archivo en fotos/ (null = sin foto)
+
     // No es una columna de productos: viene del JOIN con categorias
     private $categoria;
 
@@ -40,6 +42,11 @@ class Producto {
     }
 
     // Devuelve true si el stock está por debajo del mínimo
+    // true si tiene foto subida
+    public function tieneFoto(): bool {
+        return $this->foto != null;
+    }
+
     public function bajoMinimo(): bool {
         return $this->stock < $this->stock_minimo;
     }

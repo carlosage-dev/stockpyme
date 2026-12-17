@@ -149,6 +149,13 @@ foreach ($tpedidos as $ped) {
                                     <a href="servirPedido.php?id=<?= $ped->id_pedido_cliente ?>" class="boton-icono"
                                        title="Servir" aria-label="Servir <?= htmlspecialchars($ped->numero) ?>"><?= icono("enviar", 16) ?></a>
                                 <?php endif; ?>
+                                <?php if ($ped->puedeFacturarse()): ?>
+                                    <a href="crearFactura.php?id=<?= $ped->id_pedido_cliente ?>" class="boton-icono"
+                                       title="Crear factura" aria-label="Crear la factura de <?= htmlspecialchars($ped->numero) ?>"><?= icono("factura", 16) ?></a>
+                                <?php elseif ($ped->id_factura != null): ?>
+                                    <a href="verFactura.php?id=<?= $ped->id_factura ?>" class="boton-icono boton-icono-hecho"
+                                       title="Ver factura <?= htmlspecialchars($ped->numero_factura) ?>" aria-label="Ver la factura <?= htmlspecialchars($ped->numero_factura) ?>"><?= icono("factura", 16) ?></a>
+                                <?php endif; ?>
                             </div>
                         </td>
                     </tr>

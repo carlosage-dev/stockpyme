@@ -4,6 +4,7 @@
 // mandando el PDF por correo); aquí solo se apunta que ya se ha hecho.
 require_once "sesion.php";
 require_once "modelo/AccesoDatos.php";
+soloAdmin();    // Compras: solo administradores
 
 $ac = AccesoDatos::initModelo();
 $urlVolver = "pedidosProveedor.php";

@@ -26,6 +26,7 @@ if (!$cli){
 // Sus presupuestos (todos) y sus pedidos (de verdad, de la tabla pedidos_cliente)
 $tpresupuestos = $ac->getPresupuestosCliente($id_cliente);
 $tpedidos = $ac->getPedidosDeCliente($id_cliente);
+$tfacturas = $ac->getFacturasDeCliente($id_cliente);
 
 // Para las tarjetas del resumen
 $presupuestosAbiertos = 0;    // borrador o enviado: esperando respuesta del cliente
@@ -38,6 +39,13 @@ $totalPedidos = 0;            // importe de sus pedidos (sin contar los cancelad
 foreach ($tpedidos as $ped){
     if ($ped->estado != "cancelado"){
         $totalPedidos += $ped->total;
+    }
+}
+
+$pendienteCobro = 0;          // lo que todavía nos debe (facturas sin cobrar)
+foreach ($tfacturas as $fac){
+    if (!$fac->estaCobrada()){
+        $pendienteCobro += $fac->total;
     }
 }
 
