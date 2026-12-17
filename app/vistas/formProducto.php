@@ -1,9 +1,21 @@
 <?php include __DIR__ . "/cabecera.php"; ?>
 
-<h2><?= htmlspecialchars($titulo) ?></h2>
+<div class="titulo-pagina">
+    <div>
+        <p class="miga">Inventario &nbsp;/&nbsp; <a href="productos.php">Productos</a> &nbsp;/&nbsp; <?= $modoEdicion ? "Editar" : "Nuevo" ?></p>
+        <h1><?= htmlspecialchars($titulo) ?></h1>
+        <p class="subtitulo">
+            <?= $modoEdicion ? "Cambia los datos del producto. El stock se cambia desde Movimientos." : "Da de alta un producto nuevo en el catálogo." ?>
+        </p>
+    </div>
+    <div class="botones-titulo">
+        <a href="productos.php" class="boton boton-claro"><?= icono("volver", 16) ?> Volver a productos</a>
+    </div>
+</div>
 
 <?php if (count($errores) > 0): ?>
-    <div class="error">
+    <div class="error panel-estrecho">
+        <?= icono("alerta") ?>
         <ul>
             <?php foreach ($errores as $error): ?>
                 <li><?= htmlspecialchars($error) ?></li>
@@ -12,48 +24,72 @@
     </div>
 <?php endif; ?>
 
-<form method="post" class="formulario">
+<form method="post" class="panel panel-estrecho">
     <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
 
-
-    <label for="codigo">Código *</label>
-    <input type="text" name="codigo" id="codigo" maxlength="30" value="<?= htmlspecialchars($codigo) ?>">
-
-    <label for="nombre">Nombre *</label>
-    <input type="text" name="nombre" id="nombre" maxlength="150" value="<?= htmlspecialchars($nombre) ?>">
-
-    <label for="id_categoria">Categoría</label>
-    <select name="id_categoria" id="id_categoria">
-        <option value="">-- Sin categoría --</option>
-        <?php foreach ($tcategorias as $cat): ?>
-            <option value="<?= $cat->id_categoria ?>" <?= $cat->id_categoria == $id_categoria ? 'selected' : '' ?>>
-                <?= htmlspecialchars($cat->nombre) ?>
-            </option>
-        <?php endforeach; ?>
-    </select>
-
-    <label for="precio_compra">Precio de compra (€) *</label>
-    <input type="text" name="precio_compra" id="precio_compra" value="<?= htmlspecialchars($precio_compra) ?>">
-
-    <label for="precio_venta">Precio de venta (€) *</label>
-    <input type="text" name="precio_venta" id="precio_venta" value="<?= htmlspecialchars($precio_venta) ?>">
-
-    <label for="stock">Stock actual *</label>
-    <?php if ($modoEdicion): ?>
-        <input type="text" id="stock" value="<?= htmlspecialchars($stock) ?>" disabled>
-        <small>El stock solo se cambia desde <a href="movimientos.php">Movimientos</a>, para que quede registrado.</small>
-    <?php else: ?>
-        <input type="text" name="stock" id="stock" value="<?= htmlspecialchars($stock) ?>">
-    <?php endif; ?>
-
-    <label for="stock_minimo">Stock mínimo *</label>
-    <input type="text" name="stock_minimo" id="stock_minimo" value="<?= htmlspecialchars($stock_minimo) ?>">
-
-    <div class="botones">
-        <input type="submit" value="Guardar" class="boton">
-        <a href="productos.php">Cancelar</a>
+    <div class="panel-cabecera">
+        <h2><?= icono("paquete", 19) ?> Datos del producto</h2>
+        <div class="panel-cabecera-extra">
+            <span class="nota-obligatorios">Los campos con <b class="obligatorio">*</b> son obligatorios</span>
+        </div>
     </div>
 
+    <div class="panel-cuerpo rejilla-campos">
+        <div class="campo">
+            <label for="codigo">Código <span class="obligatorio">*</span></label>
+            <input type="text" name="codigo" id="codigo" maxlength="30" value="<?= htmlspecialchars($codigo) ?>">
+        </div>
+
+        <div class="campo">
+            <label for="id_categoria">Categoría</label>
+            <select name="id_categoria" id="id_categoria">
+                <option value="">-- Sin categoría --</option>
+                <?php foreach ($tcategorias as $cat): ?>
+                    <option value="<?= $cat->id_categoria ?>" <?= $cat->id_categoria == $id_categoria ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($cat->nombre) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="campo campo-completo">
+            <label for="nombre">Nombre <span class="obligatorio">*</span></label>
+            <input type="text" name="nombre" id="nombre" maxlength="150" value="<?= htmlspecialchars($nombre) ?>">
+        </div>
+
+        <div class="campo">
+            <label for="precio_compra">Precio de compra (€) <span class="obligatorio">*</span></label>
+            <input type="text" name="precio_compra" id="precio_compra" value="<?= htmlspecialchars($precio_compra) ?>">
+        </div>
+
+        <div class="campo">
+            <label for="precio_venta">Precio de venta (€) <span class="obligatorio">*</span></label>
+            <input type="text" name="precio_venta" id="precio_venta" value="<?= htmlspecialchars($precio_venta) ?>">
+        </div>
+
+        <div class="campo">
+            <label for="stock">Stock actual <span class="obligatorio">*</span></label>
+            <?php if ($modoEdicion): ?>
+                <input type="text" id="stock" value="<?= htmlspecialchars($stock) ?>" disabled>
+                <small>El stock solo se cambia desde <a href="movimientos.php">Movimientos</a>, para que quede registrado.</small>
+            <?php else: ?>
+                <input type="text" name="stock" id="stock" value="<?= htmlspecialchars($stock) ?>">
+            <?php endif; ?>
+        </div>
+
+        <div class="campo">
+            <label for="stock_minimo">Stock mínimo <span class="obligatorio">*</span></label>
+            <input type="text" name="stock_minimo" id="stock_minimo" value="<?= htmlspecialchars($stock_minimo) ?>">
+            <small>Si el stock baja de aquí, el producto sale marcado como "Bajo mínimo".</small>
+        </div>
+    </div>
+
+    <div class="panel-pie">
+        <div class="botones">
+            <a href="productos.php" class="boton boton-claro">Cancelar</a>
+            <button type="submit" class="boton"><?= icono("guardar", 17) ?> Guardar</button>
+        </div>
+    </div>
 </form>
 
 <?php include __DIR__ . "/pie.php"; ?>

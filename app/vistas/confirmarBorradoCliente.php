@@ -1,17 +1,30 @@
 <?php include __DIR__ . "/cabecera.php"; ?>
 
-<h2><?= htmlspecialchars($titulo) ?></h2>
-
-<div class="error">
-    <p>¿Seguro que quieres borrar al cliente <strong><?= htmlspecialchars($cli->nombre) ?></strong>?</p>
-    <p>Esta acción no se puede deshacer.</p>
+<div class="titulo-pagina">
+    <div>
+        <p class="miga">Ventas &nbsp;/&nbsp; <a href="clientes.php">Clientes</a> &nbsp;/&nbsp; Borrar</p>
+        <h1><?= htmlspecialchars($titulo) ?></h1>
+    </div>
 </div>
 
-<form method="post">
+<!-- CONFIRMAR BORRADO: el GET solo muestra esta pregunta; se borra al enviar el formulario (POST) -->
+<form method="post" class="panel panel-estrecho panel-peligro">
     <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
-    <div class="botones">
-        <input type="submit" value="Sí, borrar" class="boton boton-peligro">
-        <a href="fichaCliente.php?id=<?= $cli->id_cliente ?>">Cancelar</a>
+
+    <div class="panel-cabecera">
+        <h2><?= icono("borrar", 19) ?> ¿Seguro que quieres borrarlo?</h2>
+    </div>
+
+    <div class="panel-cuerpo texto-confirmar">
+        <p>Vas a borrar al cliente <strong><?= htmlspecialchars($cli->nombre) ?></strong>.</p>
+    </div>
+
+    <div class="panel-pie">
+        <span><?= icono("alerta", 16) ?> Esta acción no se puede deshacer.</span>
+        <div class="botones">
+            <a href="fichaCliente.php?id=<?= $cli->id_cliente ?>" class="boton boton-claro">Cancelar</a>
+            <button type="submit" class="boton boton-peligro"><?= icono("borrar", 16) ?> Sí, borrar</button>
+        </div>
     </div>
 </form>
 

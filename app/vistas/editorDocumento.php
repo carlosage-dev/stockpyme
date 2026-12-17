@@ -12,16 +12,23 @@ include __DIR__ . "/cabecera.php";
 ?>
 
 <div class="titulo-pagina">
-    <?php if ($editando): ?>
-        <h2>Editar <?= $documento ?> <span class="codigo"><?= htmlspecialchars($editor['numero']) ?></span> <span class="estado estado-borrador">Cambios sin guardar</span></h2>
-    <?php else: ?>
-        <h2>Nuevo <?= $documento ?> <span class="estado estado-borrador">Sin guardar</span></h2>
-    <?php endif; ?>
-    <a href="<?= $editor['urlVolver'] ?>">← <?= $editor['textoVolver'] ?></a>
+    <div>
+        <p class="miga">Ventas &nbsp;/&nbsp; <?= $documento == "presupuesto" ? '<a href="presupuestos.php">Presupuestos</a>' : '<a href="pedidos.php">Pedidos</a>' ?> &nbsp;/&nbsp; <?= $editando ? "Editar" : "Nuevo" ?></p>
+        <?php if ($editando): ?>
+            <h1>Editar <?= $documento ?> <span class="codigo"><?= htmlspecialchars($editor['numero']) ?></span> <span class="estado estado-borrador">Cambios sin guardar</span></h1>
+        <?php else: ?>
+            <h1>Nuevo <?= $documento ?> <span class="estado estado-borrador">Sin guardar</span></h1>
+        <?php endif; ?>
+        <p class="subtitulo">Elige el cliente, rellena los datos y añade las líneas. No se guarda nada hasta que pulses "Guardar".</p>
+    </div>
+    <div class="botones-titulo">
+        <a href="<?= $editor['urlVolver'] ?>" class="boton boton-claro"><?= icono("volver", 16) ?> <?= $editor['textoVolver'] ?></a>
+    </div>
 </div>
 
 <?php if (count($errores) > 0): ?>
-    <div class="error">
+    <div class="error ancho-editor">
+        <?= icono("alerta") ?>
         <ul>
             <?php foreach ($errores as $error): ?>
                 <li><?= htmlspecialchars($error) ?></li>
@@ -32,7 +39,7 @@ include __DIR__ . "/cabecera.php";
 
 <!-- UN SOLO FORMULARIO para todo el documento. Cada botón envía su "accion" (name="accion" value="...")
      y el controlador guarda primero todo lo escrito y después hace lo que pide el botón -->
-<form method="post" class="editor-documento">
+<form method="post" class="editor-documento ancho-editor">
     <input type="hidden" name="token_csrf" value="<?= $_SESSION['token_csrf'] ?>">
 
     <!-- Botón invisible y PRIMERO del formulario: es el que "pulsa" el navegador al dar a Enter
@@ -40,98 +47,111 @@ include __DIR__ . "/cabecera.php";
     <button type="submit" name="accion" value="intro" class="boton-intro" tabindex="-1">Intro</button>
 
     <!-- ===================== 1. CLIENTE ===================== -->
-    <section class="bloque" id="cliente">
-        <h3><span class="paso">1</span> Cliente</h3>
+    <section class="panel" id="cliente">
+        <div class="panel-cabecera">
+            <h2><span class="paso">1</span> Cliente</h2>
+        </div>
 
-        <?php if ($borrador['id_cliente'] != null): ?>
-            <!-- Cliente registrado: sus datos se copian y no se editan aquí -->
-            <div class="cliente-elegido">
-                <div>
-                    <strong><?= htmlspecialchars($borrador['cliente_nombre']) ?></strong>
-                    <span class="etiqueta-empresa">✔ Cliente registrado</span><br>
-                    <small>
-                        <?= $borrador['cliente_nif'] != "" ? htmlspecialchars($borrador['cliente_nif']) . " · " : "" ?>
-                        <?= htmlspecialchars($borrador['cliente_direccion']) ?>
-                        <?= $borrador['cliente_email'] != "" ? " · " . htmlspecialchars($borrador['cliente_email']) : "" ?>
-                    </small>
+        <div class="panel-cuerpo">
+            <?php if ($borrador['id_cliente'] != null): ?>
+                <!-- Cliente registrado: sus datos se copian y no se editan aquí -->
+                <div class="cliente-elegido">
+                    <div>
+                        <strong><?= htmlspecialchars($borrador['cliente_nombre']) ?></strong>
+                        <span class="etiqueta-empresa"><?= icono("check", 14) ?> Cliente registrado</span><br>
+                        <small>
+                            <?= $borrador['cliente_nif'] != "" ? htmlspecialchars($borrador['cliente_nif']) . " · " : "" ?>
+                            <?= htmlspecialchars($borrador['cliente_direccion']) ?>
+                            <?= $borrador['cliente_email'] != "" ? " · " . htmlspecialchars($borrador['cliente_email']) : "" ?>
+                        </small>
+                    </div>
+                    <button type="submit" name="accion" value="cambiar_cliente" class="boton boton-claro boton-pequeno"><?= icono("recalcular", 15) ?> Cambiar cliente</button>
                 </div>
-                <button type="submit" name="accion" value="cambiar_cliente" class="boton-secundario">Cambiar cliente</button>
-            </div>
-        <?php else: ?>
-            <div class="fila-anadir">
-                <input type="text" name="buscar_cliente" list="lista-clientes" autocomplete="off" class="campo-flexible"
-                       placeholder="🔍 Busca un cliente registrado por nombre o NIF" value="<?= htmlspecialchars($nuevo['buscar_cliente']) ?>">
-                <button type="submit" name="accion" value="elegir_cliente" class="boton">Usar este cliente</button>
-            </div>
+            <?php else: ?>
+                <div class="fila-anadir">
+                    <div class="campo-busqueda campo-flexible">
+                        <?= icono("buscar") ?>
+                        <input type="text" name="buscar_cliente" list="lista-clientes" autocomplete="off"
+                               placeholder="Busca un cliente registrado por nombre o NIF" value="<?= htmlspecialchars($nuevo['buscar_cliente']) ?>">
+                    </div>
+                    <button type="submit" name="accion" value="elegir_cliente" class="boton boton-suave boton-alto">Usar este cliente</button>
+                </div>
 
-            <p class="separador-o">o escribe los datos de un cliente que no está registrado</p>
+                <p class="separador-o">o escribe los datos de un cliente que no está registrado</p>
 
-            <div class="rejilla-campos">
-                <div class="campo">
-                    <label>Tipo</label>
-                    <div class="opciones-radio">
-                        <label><input type="radio" name="cliente_tipo" value="particular" <?= $borrador['cliente_tipo'] == "particular" ? 'checked' : '' ?>> 👤 Particular</label>
-                        <label><input type="radio" name="cliente_tipo" value="empresa" <?= $borrador['cliente_tipo'] == "empresa" ? 'checked' : '' ?>> 🏢 Empresa</label>
+                <div class="rejilla-campos">
+                    <div class="campo">
+                        <span class="etiqueta-campo">Tipo</span>
+                        <div class="opciones-radio">
+                            <label><input type="radio" name="cliente_tipo" value="particular" <?= $borrador['cliente_tipo'] == "particular" ? 'checked' : '' ?>> <?= icono("persona", 16) ?> Particular</label>
+                            <label><input type="radio" name="cliente_tipo" value="empresa" <?= $borrador['cliente_tipo'] == "empresa" ? 'checked' : '' ?>> <?= icono("empresa", 16) ?> Empresa</label>
+                        </div>
+                    </div>
+                    <div class="campo">
+                        <label for="cliente_nombre">Nombre <span class="obligatorio">*</span></label>
+                        <input type="text" name="cliente_nombre" id="cliente_nombre" maxlength="150" placeholder="Ej: Cliente de mostrador"
+                               value="<?= htmlspecialchars($borrador['cliente_nombre']) ?>">
+                    </div>
+                    <div class="campo">
+                        <label for="cliente_nif">NIF / CIF</label>
+                        <input type="text" name="cliente_nif" id="cliente_nif" maxlength="15" value="<?= htmlspecialchars($borrador['cliente_nif']) ?>">
+                    </div>
+                    <div class="campo">
+                        <label for="cliente_telefono">Teléfono</label>
+                        <input type="text" name="cliente_telefono" id="cliente_telefono" maxlength="20" value="<?= htmlspecialchars($borrador['cliente_telefono']) ?>">
+                    </div>
+                    <div class="campo">
+                        <label for="cliente_email">Email</label>
+                        <input type="text" name="cliente_email" id="cliente_email" maxlength="150" value="<?= htmlspecialchars($borrador['cliente_email']) ?>">
+                    </div>
+                    <div class="campo">
+                        <label for="cliente_direccion">Dirección</label>
+                        <input type="text" name="cliente_direccion" id="cliente_direccion" maxlength="255" value="<?= htmlspecialchars($borrador['cliente_direccion']) ?>">
                     </div>
                 </div>
-                <div class="campo">
-                    <label for="cliente_nombre">Nombre *</label>
-                    <input type="text" name="cliente_nombre" id="cliente_nombre" maxlength="150" placeholder="Ej: Cliente de mostrador"
-                           value="<?= htmlspecialchars($borrador['cliente_nombre']) ?>">
-                </div>
-                <div class="campo">
-                    <label for="cliente_nif">NIF / CIF</label>
-                    <input type="text" name="cliente_nif" id="cliente_nif" maxlength="15" value="<?= htmlspecialchars($borrador['cliente_nif']) ?>">
-                </div>
-                <div class="campo">
-                    <label for="cliente_telefono">Teléfono</label>
-                    <input type="text" name="cliente_telefono" id="cliente_telefono" maxlength="20" value="<?= htmlspecialchars($borrador['cliente_telefono']) ?>">
-                </div>
-                <div class="campo">
-                    <label for="cliente_email">Email</label>
-                    <input type="text" name="cliente_email" id="cliente_email" maxlength="150" value="<?= htmlspecialchars($borrador['cliente_email']) ?>">
-                </div>
-                <div class="campo">
-                    <label for="cliente_direccion">Dirección</label>
-                    <input type="text" name="cliente_direccion" id="cliente_direccion" maxlength="255" value="<?= htmlspecialchars($borrador['cliente_direccion']) ?>">
-                </div>
-            </div>
 
-            <!-- El aviso para registrar al cliente -->
-            <label class="aviso-registrar">
-                <input type="checkbox" name="registrar_cliente" <?= $borrador['registrar_cliente'] ? 'checked' : '' ?>>
-                ⚠ Este cliente no está en la base de datos. <strong>Guardarlo también en Clientes</strong> al guardar el <?= $documento ?>
-            </label>
-        <?php endif; ?>
+                <!-- El aviso para registrar al cliente -->
+                <label class="aviso-registrar">
+                    <input type="checkbox" name="registrar_cliente" <?= $borrador['registrar_cliente'] ? 'checked' : '' ?>>
+                    <?= icono("alerta", 17) ?>
+                    <span>Este cliente no está en la base de datos. <strong>Guardarlo también en Clientes</strong> al guardar el <?= $documento ?></span>
+                </label>
+            <?php endif; ?>
+        </div>
     </section>
 
     <!-- ===================== 2. DATOS DEL DOCUMENTO ===================== -->
-    <section class="bloque">
-        <h3><span class="paso">2</span> Datos del <?= $documento ?></h3>
-        <div class="rejilla-campos">
+    <section class="panel">
+        <div class="panel-cabecera">
+            <h2><span class="paso">2</span> Datos del <?= $documento ?></h2>
+        </div>
+        <div class="panel-cuerpo rejilla-campos">
             <div class="campo">
-                <label for="fecha">Fecha *</label>
+                <label for="fecha">Fecha <span class="obligatorio">*</span></label>
                 <input type="date" name="fecha" id="fecha" value="<?= htmlspecialchars($borrador['fecha']) ?>">
             </div>
             <?php if ($editor['conValidez']): ?>
                 <div class="campo">
-                    <label for="validez_dias">Válido durante (días) *</label>
+                    <label for="validez_dias">Válido durante (días) <span class="obligatorio">*</span></label>
                     <input type="text" name="validez_dias" id="validez_dias" value="<?= htmlspecialchars($borrador['validez_dias']) ?>">
                 </div>
             <?php endif; ?>
-        </div>
-        <div class="campo">
-            <label for="condiciones">Condiciones (forma de pago, plazo de entrega...)</label>
-            <textarea name="condiciones" id="condiciones" rows="2"><?= htmlspecialchars($borrador['condiciones']) ?></textarea>
+            <div class="campo campo-completo">
+                <label for="condiciones">Condiciones (forma de pago, plazo de entrega...)</label>
+                <textarea name="condiciones" id="condiciones" rows="2"><?= htmlspecialchars($borrador['condiciones']) ?></textarea>
+            </div>
         </div>
     </section>
 
     <!-- ===================== 3. LÍNEAS ===================== -->
-    <section class="bloque" id="lineas">
-        <h3><span class="paso">3</span> Líneas</h3>
+    <section class="panel" id="lineas">
+        <div class="panel-cabecera">
+            <h2><span class="paso">3</span> Líneas</h2>
+            <span class="contador-panel"><?= count($borrador['lineas']) ?></span>
+        </div>
 
         <?php if (count($borrador['lineas']) == 0): ?>
-            <div class="vacio"><p>Todavía no hay líneas. Añade productos, líneas libres u observaciones aquí abajo.</p></div>
+            <div class="vacio"><p>Todavía no hay líneas.</p>Añade productos, líneas libres u observaciones aquí abajo.</div>
         <?php else: ?>
             <table class="tabla-lineas">
                 <tr>
@@ -146,10 +166,10 @@ include __DIR__ . "/cabecera.php";
                 </tr>
                 <?php foreach ($borrador['lineas'] as $i => $linea): ?>
                     <tr class="<?= $linea['tipo'] == "observacion" ? 'fila-observacion' : '' ?>">
-                        <td><?= $i + 1 ?></td>
+                        <td class="texto-gris"><?= $i + 1 ?></td>
                         <?php if ($linea['tipo'] == "observacion"): ?>
-                            <td><span class="etiqueta-observacion">Observación</span></td>
-                            <td colspan="5">
+                            <td><span class="etiqueta-observacion">Nota</span></td>
+                            <td colspan="5" class="celda-ancha">
                                 <input type="text" name="descripcion[<?= $i ?>]" maxlength="255" class="campo-descripcion"
                                        value="<?= htmlspecialchars($linea['descripcion']) ?>">
                             </td>
@@ -161,7 +181,7 @@ include __DIR__ . "/cabecera.php";
                                     <span class="etiqueta-libre">Libre</span>
                                 <?php endif; ?>
                             </td>
-                            <td><input type="text" name="descripcion[<?= $i ?>]" maxlength="255" class="campo-descripcion"
+                            <td class="celda-ancha"><input type="text" name="descripcion[<?= $i ?>]" maxlength="255" class="campo-descripcion"
                                        value="<?= htmlspecialchars($linea['descripcion']) ?>"></td>
                             <td class="numero"><input type="text" name="cantidad[<?= $i ?>]" class="campo-numero"
                                        value="<?= htmlspecialchars($linea['cantidad']) ?>"></td>
@@ -169,63 +189,73 @@ include __DIR__ . "/cabecera.php";
                                        value="<?= htmlspecialchars($linea['precio_unitario']) ?>"></td>
                             <td class="numero"><input type="text" name="descuento[<?= $i ?>]" class="campo-numero campo-corto"
                                        value="<?= htmlspecialchars($linea['descuento']) ?>"></td>
-                            <td class="numero"><strong><?= euros(importeLinea($linea)) ?></strong></td>
+                            <td class="numero"><b><?= euros(importeLinea($linea)) ?></b></td>
                         <?php endif; ?>
                         <!-- Botones de la línea: su "accion" lleva la posición (subir-0, quitar-2...) -->
                         <td class="botones-linea">
-                            <button type="submit" name="accion" value="subir-<?= $i ?>" title="Subir" <?= $i == 0 ? 'disabled' : '' ?>>▲</button>
-                            <button type="submit" name="accion" value="bajar-<?= $i ?>" title="Bajar" <?= $i == count($borrador['lineas']) - 1 ? 'disabled' : '' ?>>▼</button>
-                            <button type="submit" name="accion" value="quitar-<?= $i ?>" title="Quitar" class="quitar">✕</button>
+                            <button type="submit" name="accion" value="subir-<?= $i ?>" title="Subir" aria-label="Subir línea <?= $i + 1 ?>" <?= $i == 0 ? 'disabled' : '' ?>><?= icono("arriba", 16) ?></button>
+                            <button type="submit" name="accion" value="bajar-<?= $i ?>" title="Bajar" aria-label="Bajar línea <?= $i + 1 ?>" <?= $i == count($borrador['lineas']) - 1 ? 'disabled' : '' ?>><?= icono("abajo", 16) ?></button>
+                            <button type="submit" name="accion" value="quitar-<?= $i ?>" title="Quitar" aria-label="Quitar línea <?= $i + 1 ?>" class="quitar"><?= icono("cerrar", 16) ?></button>
                         </td>
                     </tr>
                 <?php endforeach; ?>
             </table>
-
-            <?php include __DIR__ . "/totalesDocumento.php"; ?>
-            <p class="nota-recalcular">
-                Si cambias cantidades, precios o descuentos, pulsa
-                <button type="submit" name="accion" value="actualizar" class="boton-secundario">↻ Recalcular</button>
-                para ver los importes nuevos (también se recalculan al guardar).
-            </p>
         <?php endif; ?>
 
-        <!-- AÑADIR LÍNEAS -->
-        <div class="anadir-lineas">
-            <div class="fila-anadir">
-                <span class="etiqueta-fila">📦 Producto</span>
-                <input type="text" name="producto" list="lista-productos" autocomplete="off" class="campo-flexible"
-                       placeholder="🔍 Escribe código o descripción y elige de la lista" value="<?= htmlspecialchars($nuevo['producto']) ?>">
-                <input type="text" name="cantidad_producto" class="campo-numero campo-corto" title="Cantidad"
-                       value="<?= htmlspecialchars($nuevo['cantidad_producto']) ?>">
-                <button type="submit" name="accion" value="anadir_producto" class="boton">+ Añadir producto</button>
+        <div class="panel-cuerpo">
+            <?php if (count($borrador['lineas']) > 0): ?>
+                <div class="zona-totales">
+                    <?php include __DIR__ . "/totalesDocumento.php"; ?>
+                </div>
+                <p class="nota-recalcular">
+                    Si cambias cantidades, precios o descuentos, pulsa
+                    <button type="submit" name="accion" value="actualizar" class="boton-secundario"><?= icono("recalcular", 15) ?> Recalcular</button>
+                    para ver los importes nuevos (también se recalculan al guardar).
+                </p>
+            <?php endif; ?>
+
+            <!-- AÑADIR LÍNEAS -->
+            <div class="anadir-lineas">
+                <div class="fila-anadir">
+                    <span class="etiqueta-fila"><?= icono("paquete", 17) ?> Producto</span>
+                    <div class="campo-busqueda campo-flexible">
+                        <?= icono("buscar") ?>
+                        <input type="text" name="producto" list="lista-productos" autocomplete="off"
+                               placeholder="Escribe código o descripción y elige de la lista" value="<?= htmlspecialchars($nuevo['producto']) ?>">
+                    </div>
+                    <input type="text" name="cantidad_producto" class="campo-numero campo-corto" title="Cantidad" aria-label="Cantidad"
+                           value="<?= htmlspecialchars($nuevo['cantidad_producto']) ?>">
+                    <button type="submit" name="accion" value="anadir_producto" class="boton boton-claro boton-alto"><?= icono("mas", 16) ?> Añadir producto</button>
+                </div>
+                <div class="fila-anadir">
+                    <span class="etiqueta-fila"><?= icono("herramienta", 17) ?> Línea libre</span>
+                    <input type="text" name="libre_descripcion" maxlength="255" class="campo-flexible"
+                           placeholder="Concepto: mano de obra, desplazamiento..." value="<?= htmlspecialchars($nuevo['libre_descripcion']) ?>">
+                    <input type="text" name="libre_cantidad" class="campo-numero campo-corto" placeholder="Cant." aria-label="Cantidad"
+                           value="<?= htmlspecialchars($nuevo['libre_cantidad']) ?>">
+                    <input type="text" name="libre_precio" class="campo-numero campo-corto" placeholder="Precio" aria-label="Precio"
+                           value="<?= htmlspecialchars($nuevo['libre_precio']) ?>">
+                    <button type="submit" name="accion" value="anadir_libre" class="boton boton-claro boton-alto"><?= icono("mas", 16) ?> Añadir línea libre</button>
+                </div>
+                <div class="fila-anadir">
+                    <span class="etiqueta-fila"><?= icono("nota", 17) ?> Observación</span>
+                    <input type="text" name="observacion" maxlength="255" class="campo-flexible"
+                           placeholder="Ej: Cuadro eléctrico de la planta baja:" value="<?= htmlspecialchars($nuevo['observacion']) ?>">
+                    <button type="submit" name="accion" value="anadir_observacion" class="boton boton-claro boton-alto"><?= icono("mas", 16) ?> Añadir observación</button>
+                </div>
+                <small>Las líneas nuevas se añaden al final; con las flechas de cada línea las colocas donde quieras.</small>
             </div>
-            <div class="fila-anadir">
-                <span class="etiqueta-fila">🔧 Línea libre</span>
-                <input type="text" name="libre_descripcion" maxlength="255" class="campo-flexible"
-                       placeholder="Concepto: mano de obra, desplazamiento..." value="<?= htmlspecialchars($nuevo['libre_descripcion']) ?>">
-                <input type="text" name="libre_cantidad" class="campo-numero campo-corto" placeholder="Cant."
-                       value="<?= htmlspecialchars($nuevo['libre_cantidad']) ?>">
-                <input type="text" name="libre_precio" class="campo-numero campo-corto" placeholder="Precio"
-                       value="<?= htmlspecialchars($nuevo['libre_precio']) ?>">
-                <button type="submit" name="accion" value="anadir_libre" class="boton">+ Añadir línea libre</button>
-            </div>
-            <div class="fila-anadir">
-                <span class="etiqueta-fila">📝 Observación</span>
-                <input type="text" name="observacion" maxlength="255" class="campo-flexible"
-                       placeholder="Ej: Cuadro eléctrico de la planta baja:" value="<?= htmlspecialchars($nuevo['observacion']) ?>">
-                <button type="submit" name="accion" value="anadir_observacion" class="boton">+ Añadir observación</button>
-            </div>
-            <small>Las líneas nuevas se añaden al final; con ▲ ▼ las colocas donde quieras.</small>
         </div>
     </section>
 
-    <div class="botones barra-guardar">
+    <!-- GUARDAR: barra que se queda pegada abajo mientras bajas por el editor -->
+    <div class="barra-guardar">
         <?php if ($editando): ?>
-            <button type="submit" name="accion" value="guardar" class="boton boton-grande">💾 Guardar cambios</button>
             <button type="submit" name="accion" value="descartar" class="boton-secundario enlace-peligro">Cancelar cambios</button>
+            <button type="submit" name="accion" value="guardar" class="boton boton-grande"><?= icono("guardar", 18) ?> Guardar cambios</button>
         <?php else: ?>
-            <button type="submit" name="accion" value="guardar" class="boton boton-grande">💾 Guardar <?= $documento ?></button>
             <button type="submit" name="accion" value="descartar" class="boton-secundario enlace-peligro">Descartar este <?= $documento ?></button>
+            <button type="submit" name="accion" value="guardar" class="boton boton-grande"><?= icono("guardar", 18) ?> Guardar <?= $documento ?></button>
         <?php endif; ?>
     </div>
 </form>

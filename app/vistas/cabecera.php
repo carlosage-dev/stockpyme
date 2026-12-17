@@ -1,30 +1,69 @@
+<?php
+require_once __DIR__ . "/ayudas.php";
+
+// ¿Hay alguien con la sesión iniciada? Con sesión se pinta la barra lateral;
+// sin ella (pantalla de login) solo la página. pie.php mira esta misma variable para cerrar bien las etiquetas
+$conMenu = isset($_SESSION['id_usuario']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $titulo ?? "Inicio" ?> - StockPyme</title>
+    <title><?= htmlspecialchars($titulo ?? "Inicio") ?> - StockPyme</title>
+    <!-- Fuentes de Google: Plus Jakarta Sans para los textos y JetBrains Mono para los códigos -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
     <link href="../css/estilos.css" rel="stylesheet" type="text/css" />
 </head>
 <body>
-<header>
-    <h1>📦 StockPyme</h1>
-    <?php if (isset($_SESSION['id_usuario'])): ?>
-        <?php
-            // Sección activa del menú: miro si el nombre del archivo contiene la palabra
-            // (así "editarCliente.php" o "fichaCliente.php" también marcan Clientes)
-            $paginaActual = strtolower(basename($_SERVER['PHP_SELF']));
-        ?>
-        <nav>
-            <a href="productos.php" class="<?= str_contains($paginaActual, "producto") ? 'activo' : '' ?>">Productos</a>
-            <a href="movimientos.php" class="<?= str_contains($paginaActual, "movimiento") ? 'activo' : '' ?>">Movimientos</a>
-            <a href="clientes.php" class="<?= str_contains($paginaActual, "cliente") ? 'activo' : '' ?>">Clientes</a>
-            <a href="presupuestos.php" class="<?= str_contains($paginaActual, "presupuesto") ? 'activo' : '' ?>">Presupuestos</a>
-            <a href="pedidos.php" class="<?= str_contains($paginaActual, "pedido") ? 'activo' : '' ?>">Pedidos</a>
-            <a href="importar.php" class="<?= str_contains($paginaActual, "importar") ? 'activo' : '' ?>">Importar Excel</a>
-            <span class="usuario">👤 <?= htmlspecialchars($_SESSION['nombre']) ?></span>
-            <a href="logout.php">Salir</a>
-        </nav>
-    <?php endif; ?>
-</header>
-<main>
+<?php if ($conMenu): ?>
+    <?php
+        // Sección activa del menú: miro si el nombre del archivo contiene la palabra
+        // (así "editarCliente.php" o "fichaCliente.php" también marcan Clientes)
+        $paginaActual = strtolower(basename($_SERVER['PHP_SELF']));
+
+    ?>
+    <div class="app">
+
+        <!-- ===================== BARRA LATERAL ===================== -->
+        <aside class="lateral">
+            <a href="productos.php" class="marca">
+                <span class="marca-logo"><?= icono("paquete", 22) ?></span>
+                <span>
+                    <span class="marca-nombre">StockPyme</span>
+                    <span class="marca-lema">Gestión de stock</span>
+                </span>
+            </a>
+
+            <nav class="menu" aria-label="Menú principal">
+                <span class="menu-seccion">Inventario</span>
+                <a href="productos.php" class="<?= str_contains($paginaActual, "producto") ? 'activo' : '' ?>"><?= icono("paquete", 20) ?> Productos</a>
+                <a href="movimientos.php" class="<?= str_contains($paginaActual, "movimiento") ? 'activo' : '' ?>"><?= icono("movimientos", 20) ?> Movimientos</a>
+
+                <span class="menu-seccion">Ventas</span>
+                <a href="clientes.php" class="<?= str_contains($paginaActual, "cliente") ? 'activo' : '' ?>"><?= icono("clientes", 20) ?> Clientes</a>
+                <a href="presupuestos.php" class="<?= str_contains($paginaActual, "presupuesto") ? 'activo' : '' ?>"><?= icono("documento", 20) ?> Presupuestos</a>
+                <a href="pedidos.php" class="<?= str_contains($paginaActual, "pedido") ? 'activo' : '' ?>"><?= icono("carrito", 20) ?> Pedidos</a>
+
+                <span class="menu-seccion">Datos</span>
+                <a href="importar.php" class="<?= str_contains($paginaActual, "importar") ? 'activo' : '' ?>"><?= icono("subir", 20) ?> Importar Excel</a>
+            </nav>
+
+            <!-- Usuario conectado y botón para salir -->
+            <div class="usuario-caja">
+                <span class="avatar"><?= htmlspecialchars(iniciales($_SESSION['nombre'])) ?></span>
+                <span class="usuario-datos">
+                    <span class="usuario-nombre"><?= htmlspecialchars($_SESSION['nombre']) ?></span>
+                    <span class="usuario-rol"><?= $_SESSION['rol'] == "admin" ? "Administrador" : "Empleado" ?></span>
+                </span>
+                <a href="logout.php" class="boton-salir" title="Cerrar sesión" aria-label="Cerrar sesión"><?= icono("salir") ?></a>
+            </div>
+        </aside>
+
+        <!-- ===================== CONTENIDO DE LA PÁGINA ===================== -->
+        <main class="principal">
+<?php else: ?>
+    <main class="sin-menu">
+<?php endif; ?>
