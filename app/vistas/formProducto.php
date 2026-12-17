@@ -57,6 +57,19 @@
             <input type="text" name="nombre" id="nombre" maxlength="150" value="<?= htmlspecialchars($nombre) ?>">
         </div>
 
+        <div class="campo campo-completo">
+            <label for="id_proveedor">Proveedor habitual</label>
+            <select name="id_proveedor" id="id_proveedor">
+                <option value="">-- Sin proveedor --</option>
+                <?php foreach ($tproveedores as $prov): ?>
+                    <option value="<?= $prov->id_proveedor ?>" <?= $prov->id_proveedor == $id_proveedor ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($prov->nombre) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <small>A quién se lo compras normalmente. Se usa para preparar el pedido cuando baja del mínimo.</small>
+        </div>
+
         <div class="campo">
             <label for="precio_compra">Precio de compra (€) <span class="obligatorio">*</span></label>
             <input type="text" name="precio_compra" id="precio_compra" value="<?= htmlspecialchars($precio_compra) ?>">

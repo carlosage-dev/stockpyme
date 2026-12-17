@@ -9,6 +9,8 @@ class Producto {
 
     private $id_categoria;
 
+    private $id_proveedor;      // proveedor habitual (puede ser null)
+
     private $precio_compra;
 
     private $precio_venta;
@@ -19,6 +21,9 @@ class Producto {
 
     // No es una columna de productos: viene del JOIN con categorias
     private $categoria;
+
+    // No es una columna de productos: viene del JOIN con proveedores (nombre del proveedor habitual)
+    private $proveedor;
 
     public function __get($name){
         if (property_exists($this,$name)){

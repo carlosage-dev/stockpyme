@@ -1,25 +1,35 @@
 <?php
-// EDITOR COMÚN para presupuestos y pedidos de cliente.
+// EDITOR COMÚN para presupuestos, pedidos de cliente y pedidos a proveedor.
 // El controlador prepara $editor con lo que cambia de uno a otro:
-//   "documento"   => "presupuesto" o "pedido" (se usa en los textos)
+//   "documento"   => "presupuesto", "pedido" o "pedido a proveedor" (se usa en los textos)
 //   "numero"      => null al crear uno nuevo; "PTTO-0001/2026" al editar
 //   "urlVolver"   => a dónde lleva el enlace "← Volver"
 //   "textoVolver" => texto de ese enlace
 //   "conValidez"  => true si se pide la validez en días (solo presupuestos)
+//   "aviso"       => (opcional) mensaje informativo arriba del editor
 $editando = ($editor['numero'] != null);
 $documento = $editor['documento'];
+$esCompra = esCompra($borrador);    // pedido a proveedor: proveedor en vez de cliente y sin líneas libres
+$aviso = $editor['aviso'] ?? "";
 include __DIR__ . "/cabecera.php";
 ?>
 
 <div class="titulo-pagina">
     <div>
-        <p class="miga">Ventas &nbsp;/&nbsp; <?= $documento == "presupuesto" ? '<a href="presupuestos.php">Presupuestos</a>' : '<a href="pedidos.php">Pedidos</a>' ?> &nbsp;/&nbsp; <?= $editando ? "Editar" : "Nuevo" ?></p>
+        <p class="miga">
+            <?php if ($esCompra): ?>
+                Compras &nbsp;/&nbsp; <a href="pedidosProveedor.php">Pedidos a proveedor</a>
+            <?php else: ?>
+                Ventas &nbsp;/&nbsp; <?= $documento == "presupuesto" ? '<a href="presupuestos.php">Presupuestos</a>' : '<a href="pedidos.php">Pedidos</a>' ?>
+            <?php endif; ?>
+            &nbsp;/&nbsp; <?= $editando ? "Editar" : "Nuevo" ?>
+        </p>
         <?php if ($editando): ?>
             <h1>Editar <?= $documento ?> <span class="codigo"><?= htmlspecialchars($editor['numero']) ?></span> <span class="estado estado-borrador">Cambios sin guardar</span></h1>
         <?php else: ?>
             <h1>Nuevo <?= $documento ?> <span class="estado estado-borrador">Sin guardar</span></h1>
         <?php endif; ?>
-        <p class="subtitulo">Elige el cliente, rellena los datos y añade las líneas. No se guarda nada hasta que pulses "Guardar".</p>
+        <p class="subtitulo">Elige el <?= $esCompra ? "proveedor" : "cliente" ?>, rellena los datos y añade las líneas. No se guarda nada hasta que pulses "Guardar".</p>
     </div>
     <div class="botones-titulo">
         <a href="<?= $editor['urlVolver'] ?>" class="boton boton-claro"><?= icono("volver", 16) ?> <?= $editor['textoVolver'] ?></a>
@@ -37,6 +47,10 @@ include __DIR__ . "/cabecera.php";
     </div>
 <?php endif; ?>
 
+<?php if ($aviso != ""): ?>
+    <div class="ok ancho-editor"><?= icono("info") ?> <?= htmlspecialchars($aviso) ?></div>
+<?php endif; ?>
+
 <!-- UN SOLO FORMULARIO para todo el documento. Cada botón envía su "accion" (name="accion" value="...")
      y el controlador guarda primero todo lo escrito y después hace lo que pide el botón -->
 <form method="post" class="editor-documento ancho-editor">
@@ -46,6 +60,42 @@ include __DIR__ . "/cabecera.php";
          en un campo de texto. Sin él, Enter pulsaría el primer botón que encuentre (¡quizá un "Quitar"!) -->
     <button type="submit" name="accion" value="intro" class="boton-intro" tabindex="-1">Intro</button>
 
+    <?php if ($esCompra): ?>
+    <!-- ===================== 1. PROVEEDOR (pedidos a proveedor) ===================== -->
+    <section class="panel" id="proveedor">
+        <div class="panel-cabecera">
+            <h2><span class="paso">1</span> Proveedor</h2>
+        </div>
+
+        <div class="panel-cuerpo">
+            <?php if ($borrador['id_proveedor'] != null): ?>
+                <div class="cliente-elegido">
+                    <div>
+                        <strong><?= htmlspecialchars($borrador['proveedor_nombre']) ?></strong>
+                        <span class="etiqueta-empresa"><?= icono("camion", 14) ?> Proveedor</span><br>
+                        <small>
+                            <?= htmlspecialchars($borrador['proveedor_cif']) ?>
+                            <?= $borrador['proveedor_contacto'] != "" ? " · " . htmlspecialchars($borrador['proveedor_contacto']) : "" ?>
+                            <?= $borrador['proveedor_email'] != "" ? " · " . htmlspecialchars($borrador['proveedor_email']) : "" ?>
+                        </small>
+                    </div>
+                    <button type="submit" name="accion" value="cambiar_proveedor" class="boton boton-claro boton-pequeno"><?= icono("recalcular", 15) ?> Cambiar proveedor</button>
+                </div>
+            <?php else: ?>
+                <!-- A un proveedor solo se le pide si está registrado (el pedido se enlaza con él) -->
+                <div class="fila-anadir">
+                    <div class="campo-busqueda campo-flexible">
+                        <?= icono("buscar") ?>
+                        <input type="text" name="buscar_proveedor" list="lista-proveedores" autocomplete="off"
+                               placeholder="Busca el proveedor por nombre o CIF" value="<?= htmlspecialchars($nuevo['buscar_proveedor']) ?>">
+                    </div>
+                    <button type="submit" name="accion" value="elegir_proveedor" class="boton boton-suave boton-alto">Usar este proveedor</button>
+                </div>
+                <p class="separador-o">¿No está en la lista? Dalo de alta en <a href="nuevoProveedor.php">Proveedores</a> (este pedido no se pierde)</p>
+            <?php endif; ?>
+        </div>
+    </section>
+    <?php else: ?>
     <!-- ===================== 1. CLIENTE ===================== -->
     <section class="panel" id="cliente">
         <div class="panel-cabecera">
@@ -119,6 +169,7 @@ include __DIR__ . "/cabecera.php";
             <?php endif; ?>
         </div>
     </section>
+    <?php endif; ?>
 
     <!-- ===================== 2. DATOS DEL DOCUMENTO ===================== -->
     <section class="panel">
@@ -151,7 +202,7 @@ include __DIR__ . "/cabecera.php";
         </div>
 
         <?php if (count($borrador['lineas']) == 0): ?>
-            <div class="vacio"><p>Todavía no hay líneas.</p>Añade productos, líneas libres u observaciones aquí abajo.</div>
+            <div class="vacio"><p>Todavía no hay líneas.</p>Añade <?= $esCompra ? "productos" : "productos, líneas libres" ?> u observaciones aquí abajo.</div>
         <?php else: ?>
             <table class="tabla-lineas">
                 <tr>
@@ -227,6 +278,7 @@ include __DIR__ . "/cabecera.php";
                            value="<?= htmlspecialchars($nuevo['cantidad_producto']) ?>">
                     <button type="submit" name="accion" value="anadir_producto" class="boton boton-claro boton-alto"><?= icono("mas", 16) ?> Añadir producto</button>
                 </div>
+                <?php if (!$esCompra): ?>
                 <div class="fila-anadir">
                     <span class="etiqueta-fila"><?= icono("herramienta", 17) ?> Línea libre</span>
                     <input type="text" name="libre_descripcion" maxlength="255" class="campo-flexible"
@@ -237,6 +289,7 @@ include __DIR__ . "/cabecera.php";
                            value="<?= htmlspecialchars($nuevo['libre_precio']) ?>">
                     <button type="submit" name="accion" value="anadir_libre" class="boton boton-claro boton-alto"><?= icono("mas", 16) ?> Añadir línea libre</button>
                 </div>
+                <?php endif; ?>
                 <div class="fila-anadir">
                     <span class="etiqueta-fila"><?= icono("nota", 17) ?> Observación</span>
                     <input type="text" name="observacion" maxlength="255" class="campo-flexible"
@@ -261,14 +314,27 @@ include __DIR__ . "/cabecera.php";
 </form>
 
 <!-- SUGERENCIAS PARA LOS BUSCADORES -->
-<datalist id="lista-clientes">
-    <?php foreach ($tclientes as $cli): ?>
-        <option value="<?= htmlspecialchars("#" . $cli->id_cliente . " | " . $cli->nombre . ($cli->nif != null ? " (" . $cli->nif . ")" : "")) ?>"></option>
-    <?php endforeach; ?>
-</datalist>
+<?php if ($esCompra): ?>
+    <datalist id="lista-proveedores">
+        <?php foreach ($tproveedores as $prov): ?>
+            <option value="<?= htmlspecialchars("#" . $prov->id_proveedor . " | " . $prov->nombre . " (" . $prov->cif . ")") ?>"></option>
+        <?php endforeach; ?>
+    </datalist>
+<?php else: ?>
+    <datalist id="lista-clientes">
+        <?php foreach ($tclientes as $cli): ?>
+            <option value="<?= htmlspecialchars("#" . $cli->id_cliente . " | " . $cli->nombre . ($cli->nif != null ? " (" . $cli->nif . ")" : "")) ?>"></option>
+        <?php endforeach; ?>
+    </datalist>
+<?php endif; ?>
 <datalist id="lista-productos">
     <?php foreach ($tproductos as $pro): ?>
-        <option value="<?= htmlspecialchars($pro->codigo . " | " . $pro->nombre . " (" . euros($pro->precio_venta) . ", stock: " . $pro->stock . ")") ?>"></option>
+        <!-- En los pedidos a proveedor se enseña el precio de compra y el mínimo (para saber cuánto pedir) -->
+        <?php if ($esCompra): ?>
+            <option value="<?= htmlspecialchars($pro->codigo . " | " . $pro->nombre . " (compra " . euros($pro->precio_compra) . ", stock: " . $pro->stock . ", mínimo: " . $pro->stock_minimo . ")") ?>"></option>
+        <?php else: ?>
+            <option value="<?= htmlspecialchars($pro->codigo . " | " . $pro->nombre . " (" . euros($pro->precio_venta) . ", stock: " . $pro->stock . ")") ?>"></option>
+        <?php endif; ?>
     <?php endforeach; ?>
 </datalist>
 

@@ -213,6 +213,8 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 .tabla-clientes { min-width: 1040px; }
 .tabla-presupuestos { min-width: 1100px; }
 .tabla-pedidos { min-width: 1020px; }
+.tabla-proveedores { min-width: 1080px; }
+.tabla-pedidos-proveedor { min-width: 960px; }
 
 /* Productos: Código | Nombre | Categoría | PVP | Stock | Mínimo | Estado | Acciones */
 .tabla-productos th:nth-child(1) { width: 110px; }
@@ -254,6 +256,21 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 .tabla-pedidos th:nth-child(6) { width: 115px; }
 .tabla-pedidos th:nth-child(7) { width: 185px; }
 
+/* Proveedores: Nombre | CIF | Email | Teléfono | Productos | Pedidos | Acciones */
+.tabla-proveedores th:nth-child(2) { width: 135px; }
+.tabla-proveedores th:nth-child(3) { width: 220px; }
+.tabla-proveedores th:nth-child(4) { width: 135px; }
+.tabla-proveedores th:nth-child(5) { width: 110px; }
+.tabla-proveedores th:nth-child(6) { width: 100px; }
+.tabla-proveedores th:nth-child(7) { width: 190px; }
+
+/* Pedidos a proveedor: Número | Fecha | Proveedor | Estado | Total | Acciones */
+.tabla-pedidos-proveedor th:nth-child(1) { width: 145px; }
+.tabla-pedidos-proveedor th:nth-child(2) { width: 115px; }
+.tabla-pedidos-proveedor th:nth-child(4) { width: 175px; }
+.tabla-pedidos-proveedor th:nth-child(5) { width: 130px; }
+.tabla-pedidos-proveedor th:nth-child(6) { width: 185px; }
+
 /* Botones de cada fila, a la derecha (el div es necesario: un <td> con display:flex deja de ser celda) */
 .acciones { display: flex; justify-content: flex-end; gap: 6px; }
 .enlace-fuerte { font-weight: 600; }
@@ -274,9 +291,9 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 /* Rojo */
 .aviso, .estado-rechazado, .estado-cancelado, .tipo-salida { background: var(--rojo-suave); color: var(--rojo); border-color: var(--rojo-borde); }
 /* Verde */
-.estado-aceptado, .estado-servido, .estado-correcto, .tipo-entrada, .etiqueta-nuevo { background: var(--verde-suave); color: var(--verde); border-color: var(--verde-borde); }
+.estado-aceptado, .estado-servido, .estado-recibido, .estado-correcto, .tipo-entrada, .etiqueta-nuevo { background: var(--verde-suave); color: var(--verde); border-color: var(--verde-borde); }
 /* Gris */
-.estado-borrador, .etiqueta-igual { background: #EEF1F5; color: var(--texto-2); border-color: var(--borde-cabecera); }
+.estado-borrador, .estado-cerrado, .etiqueta-igual { background: #EEF1F5; color: var(--texto-2); border-color: var(--borde-cabecera); }
 /* Ámbar */
 .estado-enviado, .estado-pendiente { background: var(--ambar-suave); color: #8A5300; border-color: var(--ambar-borde); }
 /* Azul */
@@ -304,6 +321,8 @@ tr.bajo-minimo > td:first-child { box-shadow: inset 4px 0 0 #DC2626; }
 .banner-icono { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; background: #FDE7B0; color: #8A5300; display: flex; align-items: center; justify-content: center; }
 .banner-titulo { font-size: 14.5px; font-weight: 700; color: #4A2E00; }
 .banner-texto { font-size: 13px; color: #6B4A12; }
+/* Botones del aviso (Pedir a...): a la derecha y, si no caben, bajan de línea */
+.banner-acciones { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
 /* Pastilla pequeña de información (pie del formulario de movimientos) */
 .chip-info { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--ambar-suave); border: 1px solid var(--ambar-borde); border-radius: 8px; font-size: 13px; color: var(--ambar-texto); }
 /* Lista vacía (sin resultados) */

@@ -1,10 +1,13 @@
 <?php
-// PLANTILLA DEL PDF (presupuestos y pedidos de cliente). La convierte en PDF pdfDocumento.php
-// Necesita: $tipo ("presupuesto" o "pedido"), $doc (Presupuesto o PedidoCliente), $lineas, $totales y $logo
+// PLANTILLA DEL PDF (presupuestos, pedidos de cliente y pedidos a proveedor). La convierte en PDF pdfDocumento.php
+// Necesita: $tipo ("presupuesto", "pedido" o "compra"), $doc (Presupuesto, PedidoCliente o PedidoProveedor),
+//           $lineas, $totales y $logo
 //
 // OJO: Dompdf entiende CSS sencillo (como el de hace unos años): nada de flex ni grid.
 // Por eso todo se coloca con TABLAS, y los estilos van aquí dentro (no lee estilos.css).
 $esPresupuesto = ($tipo == "presupuesto");
+$esCompra = ($tipo == "compra");      // pedido a proveedor: en la caja va el proveedor en vez del cliente
+$tituloDocumento = ["presupuesto" => "PRESUPUESTO", "pedido" => "PEDIDO", "compra" => "PEDIDO DE COMPRA"][$tipo];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -85,27 +88,37 @@ $esPresupuesto = ($tipo == "presupuesto");
             </div>
         </td>
         <td class="tipo-documento">
-            <div class="titulo"><?= $esPresupuesto ? "PRESUPUESTO" : "PEDIDO" ?></div>
+            <div class="titulo"><?= $tituloDocumento ?></div>
             <div class="num"><?= htmlspecialchars($doc->numero) ?></div>
         </td>
     </tr>
 </table>
 <div class="linea-azul"></div>
 
-<!-- CLIENTE Y DATOS DEL DOCUMENTO -->
+<!-- CLIENTE (O PROVEEDOR) Y DATOS DEL DOCUMENTO -->
 <table class="cajas">
     <tr>
         <td class="caja">
-            <h4>Cliente</h4>
-            <div class="nombre"><?= htmlspecialchars($doc->cliente_nombre) ?></div>
-            <?= $doc->cliente_nif != null ? "NIF/CIF: " . htmlspecialchars($doc->cliente_nif) . "<br>" : "" ?>
-            <?= $doc->cliente_direccion != null ? htmlspecialchars($doc->cliente_direccion) . "<br>" : "" ?>
-            <?= $doc->cliente_telefono != null ? "Tel. " . htmlspecialchars($doc->cliente_telefono) . "<br>" : "" ?>
-            <?= $doc->cliente_email != null ? htmlspecialchars($doc->cliente_email) : "" ?>
+            <?php if ($esCompra): ?>
+                <h4>Proveedor</h4>
+                <div class="nombre"><?= htmlspecialchars($doc->proveedor_nombre) ?></div>
+                CIF: <?= htmlspecialchars($doc->proveedor_cif) ?><br>
+                <?= $doc->proveedor_contacto != null ? "A la atención de: " . htmlspecialchars($doc->proveedor_contacto) . "<br>" : "" ?>
+                <?= $doc->proveedor_direccion != null ? htmlspecialchars($doc->proveedor_direccion) . "<br>" : "" ?>
+                <?= $doc->proveedor_telefono != null ? "Tel. " . htmlspecialchars($doc->proveedor_telefono) . "<br>" : "" ?>
+                <?= $doc->proveedor_email != null ? htmlspecialchars($doc->proveedor_email) : "" ?>
+            <?php else: ?>
+                <h4>Cliente</h4>
+                <div class="nombre"><?= htmlspecialchars($doc->cliente_nombre) ?></div>
+                <?= $doc->cliente_nif != null ? "NIF/CIF: " . htmlspecialchars($doc->cliente_nif) . "<br>" : "" ?>
+                <?= $doc->cliente_direccion != null ? htmlspecialchars($doc->cliente_direccion) . "<br>" : "" ?>
+                <?= $doc->cliente_telefono != null ? "Tel. " . htmlspecialchars($doc->cliente_telefono) . "<br>" : "" ?>
+                <?= $doc->cliente_email != null ? htmlspecialchars($doc->cliente_email) : "" ?>
+            <?php endif; ?>
         </td>
         <td class="hueco"></td>
         <td class="caja">
-            <h4>Datos del <?= $tipo ?></h4>
+            <h4>Datos del <?= $esPresupuesto ? "presupuesto" : "pedido" ?></h4>
             <table class="datos">
                 <tr>
                     <td class="etiqueta">Número</td>
@@ -120,7 +133,7 @@ $esPresupuesto = ($tipo == "presupuesto");
                         <td class="etiqueta">Válido hasta</td>
                         <td><?= date("d/m/Y", strtotime($doc->fechaValidez())) ?> (<?= $doc->validez_dias ?> días)</td>
                     </tr>
-                <?php elseif ($doc->vieneDePresupuesto()): ?>
+                <?php elseif (!$esCompra && $doc->vieneDePresupuesto()): ?>
                     <tr>
                         <td class="etiqueta">Su presupuesto</td>
                         <td><?= htmlspecialchars($doc->numero_presupuesto) ?></td>

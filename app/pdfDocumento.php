@@ -1,8 +1,9 @@
 <?php
 // =====================================================================
-// PDF de un presupuesto o de un pedido de cliente, con la librería Dompdf
+// PDF de un presupuesto, de un pedido de cliente o de un pedido a proveedor, con la librería Dompdf
 //   pdfDocumento.php?tipo=presupuesto&id=3               -> se abre en el navegador
 //   pdfDocumento.php?tipo=pedido&id=5&descargar=1        -> se descarga como archivo
+//   pdfDocumento.php?tipo=compra&id=2                    -> pedido a proveedor (PC-0002/2026)
 // Es GET porque solo CONSULTA datos (no modifica nada)
 // =====================================================================
 require_once "sesion.php";
@@ -21,20 +22,24 @@ $urlVolver = "presupuestos.php";
 $tipo = $_GET['tipo'] ?? "";
 $id = $_GET['id'] ?? "";
 
-if (!in_array($tipo, ["presupuesto", "pedido"]) || !ctype_digit($id)){
+if (!in_array($tipo, ["presupuesto", "pedido", "compra"]) || !ctype_digit($id)){
     $mensajeError = "DOCUMENTO NO VÁLIDO";
     include "vistas/verError.php";
     exit();
 }
 
-// El mismo PDF sirve para los dos tipos: solo cambia de dónde salen los datos
+// El mismo PDF sirve para los tres tipos: solo cambia de dónde salen los datos
 if ($tipo == "presupuesto"){
     $doc = $ac->getPresupuesto($id);
     $lineas = $doc ? $ac->getLineasPresupuesto($id) : [];
-} else {
+} else if ($tipo == "pedido"){
     $urlVolver = "pedidos.php";
     $doc = $ac->getPedidoCliente($id);
     $lineas = $doc ? $ac->getLineasPedidoCliente($id) : [];
+} else {
+    $urlVolver = "pedidosProveedor.php";
+    $doc = $ac->getPedidoProveedor($id);
+    $lineas = $doc ? $ac->getLineasPedidoProveedor($id) : [];
 }
 
 if (!$doc){

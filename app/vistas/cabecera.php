@@ -23,6 +23,9 @@ $conMenu = isset($_SESSION['id_usuario']);
         // Sección activa del menú: miro si el nombre del archivo contiene la palabra
         // (así "editarCliente.php" o "fichaCliente.php" también marcan Clientes)
         $paginaActual = strtolower(basename($_SERVER['PHP_SELF']));
+        // "pedido" y "proveedor" salen en varios nombres (pedidos.php, pedidosProveedor.php, proveedores.php...):
+        // los pedidos a proveedor son los que tienen las dos palabras
+        $enPedidosProveedor = str_contains($paginaActual, "pedido") && str_contains($paginaActual, "proveedor");
 
     ?>
     <div class="app">
@@ -45,7 +48,11 @@ $conMenu = isset($_SESSION['id_usuario']);
                 <span class="menu-seccion">Ventas</span>
                 <a href="clientes.php" class="<?= str_contains($paginaActual, "cliente") ? 'activo' : '' ?>"><?= icono("clientes", 20) ?> Clientes</a>
                 <a href="presupuestos.php" class="<?= str_contains($paginaActual, "presupuesto") ? 'activo' : '' ?>"><?= icono("documento", 20) ?> Presupuestos</a>
-                <a href="pedidos.php" class="<?= str_contains($paginaActual, "pedido") ? 'activo' : '' ?>"><?= icono("carrito", 20) ?> Pedidos</a>
+                <a href="pedidos.php" class="<?= str_contains($paginaActual, "pedido") && !$enPedidosProveedor ? 'activo' : '' ?>"><?= icono("carrito", 20) ?> Pedidos</a>
+
+                <span class="menu-seccion">Compras</span>
+                <a href="proveedores.php" class="<?= str_contains($paginaActual, "proveedor") && !$enPedidosProveedor ? 'activo' : '' ?>"><?= icono("camion", 20) ?> Proveedores</a>
+                <a href="pedidosProveedor.php" class="<?= $enPedidosProveedor ? 'activo' : '' ?>"><?= icono("lista", 20) ?> Pedidos a proveedor</a>
 
                 <span class="menu-seccion">Datos</span>
                 <a href="importar.php" class="<?= str_contains($paginaActual, "importar") ? 'activo' : '' ?>"><?= icono("subir", 20) ?> Importar Excel</a>

@@ -34,8 +34,23 @@ foreach ($tproductos as $pro) {
             <div class="banner-titulo">
                 <?= count($codigosBajoMinimo) == 1 ? "1 producto está" : count($codigosBajoMinimo) . " productos están" ?> por debajo del stock mínimo
             </div>
-            <div class="banner-texto"><?= htmlspecialchars(implode(", ", $codigosBajoMinimo)) ?>. Conviene preparar un pedido al proveedor.</div>
+            <div class="banner-texto">
+                <?= htmlspecialchars(implode(", ", $codigosBajoMinimo)) ?>.
+                <?php if ($bajoMinimoSinProveedor > 0): ?>
+                    <?= $bajoMinimoSinProveedor ?> sin proveedor habitual: asígnaselo al editar el producto.
+                <?php endif; ?>
+            </div>
         </div>
+        <!-- Un botón por proveedor: prepara el pedido con sus productos bajo mínimo -->
+        <?php if (count($proveedoresBajoMinimo) > 0): ?>
+            <div class="banner-acciones">
+                <?php foreach ($proveedoresBajoMinimo as $fila): ?>
+                    <a href="nuevoPedidoProveedor.php?bajo_minimo=<?= $fila['id_proveedor'] ?>" class="boton boton-claro boton-pequeno">
+                        <?= icono("carrito", 15) ?> Pedir a <?= htmlspecialchars($fila['nombre']) ?> (<?= $fila['productos'] ?>)
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 

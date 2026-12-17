@@ -5,6 +5,7 @@ require_once "validacionProducto.php";
 
 $ac = AccesoDatos::initModelo();
 $tcategorias = $ac->getCategorias();
+$tproveedores = $ac->buscarProveedores("");
 $errores = [];
 $modoEdicion = true;
 
@@ -31,19 +32,21 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
     $codigo = strtoupper(trim($_POST['codigo'] ?? ""));
     $nombre = trim($_POST['nombre'] ?? "");
     $id_categoria = $_POST['id_categoria'] ?? "";
+    $id_proveedor = $_POST['id_proveedor'] ?? "";
     $precio_compra = str_replace(",", ".", trim($_POST['precio_compra'] ?? ""));
     $precio_venta = str_replace(",", ".", trim($_POST['precio_venta'] ?? ""));
     $stock = (string) $pro->stock;   // el stock NO se edita aquí: se mantiene el actual
     $stock_minimo = trim($_POST['stock_minimo'] ?? "");
 
     // 2. VALIDAR (le paso el id para que no se compare el código consigo mismo)
-    $errores = validarProducto($ac, $codigo, $nombre, $precio_compra, $precio_venta, $stock, $stock_minimo, $id_producto);
+    $errores = validarProducto($ac, $codigo, $nombre, $precio_compra, $precio_venta, $stock, $stock_minimo, $id_proveedor, $id_producto);
 
     // 3. SI NO HAY ERRORES, GUARDAR LOS CAMBIOS
     if (count($errores) == 0){
         $pro->codigo = $codigo;
         $pro->nombre = $nombre;
         $pro->id_categoria = ($id_categoria == "") ? null : $id_categoria;
+        $pro->id_proveedor = ($id_proveedor == "") ? null : $id_proveedor;
         $pro->precio_compra = $precio_compra;
         $pro->precio_venta = $precio_venta;
         $pro->stock = $stock;
@@ -61,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST"){
     $codigo = $pro->codigo;
     $nombre = $pro->nombre;
     $id_categoria = ($pro->id_categoria == null) ? "" : $pro->id_categoria;
+    $id_proveedor = ($pro->id_proveedor == null) ? "" : $pro->id_proveedor;
     $precio_compra = $pro->precio_compra;
     $precio_venta = $pro->precio_venta;
     $stock = (string) $pro->stock;

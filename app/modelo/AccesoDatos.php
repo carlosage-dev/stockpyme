@@ -7,6 +7,8 @@ require_once __DIR__ . "/Usuario.php";
 require_once __DIR__ . "/Cliente.php";
 require_once __DIR__ . "/Presupuesto.php";
 require_once __DIR__ . "/PedidoCliente.php";
+require_once __DIR__ . "/Proveedor.php";
+require_once __DIR__ . "/PedidoProveedor.php";
 
 /*
  * Acceso a datos con BD y Patrón Singleton
@@ -169,12 +171,13 @@ class AccesoDatos {
     // Inserta un producto nuevo. Devuelve true si se ha insertado
     public function insertarProducto(Producto $pro): bool {
         $stmt = $this->dbh->prepare("insert into productos
-                                     (codigo, nombre, id_categoria, precio_compra, precio_venta, stock, stock_minimo)
+                                     (codigo, nombre, id_categoria, id_proveedor, precio_compra, precio_venta, stock, stock_minimo)
                                      values
-                                     (:codigo, :nombre, :id_categoria, :precio_compra, :precio_venta, :stock, :stock_minimo)");
+                                     (:codigo, :nombre, :id_categoria, :id_proveedor, :precio_compra, :precio_venta, :stock, :stock_minimo)");
         $stmt->bindValue(":codigo", $pro->codigo);
         $stmt->bindValue(":nombre", $pro->nombre);
         $stmt->bindValue(":id_categoria", $pro->id_categoria);
+        $stmt->bindValue(":id_proveedor", $pro->id_proveedor);
         $stmt->bindValue(":precio_compra", $pro->precio_compra);
         $stmt->bindValue(":precio_venta", $pro->precio_venta);
         $stmt->bindValue(":stock", $pro->stock);
@@ -189,6 +192,7 @@ class AccesoDatos {
                                         codigo = :codigo,
                                         nombre = :nombre,
                                         id_categoria = :id_categoria,
+                                        id_proveedor = :id_proveedor,
                                         precio_compra = :precio_compra,
                                         precio_venta = :precio_venta,
                                         stock = :stock,
@@ -197,6 +201,7 @@ class AccesoDatos {
         $stmt->bindValue(":codigo", $pro->codigo);
         $stmt->bindValue(":nombre", $pro->nombre);
         $stmt->bindValue(":id_categoria", $pro->id_categoria);
+        $stmt->bindValue(":id_proveedor", $pro->id_proveedor);
         $stmt->bindValue(":precio_compra", $pro->precio_compra);
         $stmt->bindValue(":precio_venta", $pro->precio_venta);
         $stmt->bindValue(":stock", $pro->stock);
@@ -906,10 +911,11 @@ class AccesoDatos {
     // Calcula el siguiente número de un documento para un año. Devuelve [secuencia, numero]:
     //   siguienteNumero("presupuestos", 2026)     -> [3, "PTTO-0003/2026"]
     //   siguienteNumero("pedidos_cliente", 2026)  -> [1, "PED-0001/2026"]
+    //   siguienteNumero("pedidos_proveedor", 2026) -> [2, "PC-0002/2026"]
     // FOR UPDATE bloquea la lectura hasta el commit: si dos personas guardan a la vez,
     // la segunda espera y obtiene el número siguiente. Se usa DENTRO de una transacción.
     private function siguienteNumero(string $tabla, int $anio): array {
-        $prefijos = ["presupuestos" => "PTTO", "pedidos_cliente" => "PED"];
+        $prefijos = ["presupuestos" => "PTTO", "pedidos_cliente" => "PED", "pedidos_proveedor" => "PC"];
         if (!isset($prefijos[$tabla])){
             throw new PDOException("Tabla de documentos no permitida");
         }
@@ -927,7 +933,8 @@ class AccesoDatos {
     // El nombre de la tabla va pegado en el SQL (no se puede pasar como parámetro),
     // por eso solo se aceptan los nombres de esta lista
     private function insertarLineas(string $tabla, string $columnaId, int $id, array $lineas){
-        $permitidas = ["lineas_presupuesto" => "id_presupuesto", "lineas_pedido_cliente" => "id_pedido_cliente"];
+        $permitidas = ["lineas_presupuesto" => "id_presupuesto", "lineas_pedido_cliente" => "id_pedido_cliente",
+                       "lineas_pedido_proveedor" => "id_pedido_proveedor"];
         if (!isset($permitidas[$tabla]) || $permitidas[$tabla] != $columnaId){
             throw new PDOException("Tabla de líneas no permitida");
         }
@@ -1239,6 +1246,379 @@ class AccesoDatos {
     public function borrarPedidoCliente(int $id_pedido): bool {
         $stmt = $this->dbh->prepare("delete from pedidos_cliente
                                      where id_pedido_cliente = :id_pedido and estado = 'pendiente'");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // ===================== PROVEEDORES =====================
+
+    // Busca proveedores por nombre, CIF, persona de contacto, email o teléfono ("" = todos)
+    // Cada proveedor trae cuántos pedidos le hemos hecho y cuántos productos nos suministra
+    public function buscarProveedores(string $texto): array {
+        $tablaresu = [];
+        $sql = "select pv.*,
+                       (select count(*) from pedidos_proveedor pp where pp.id_proveedor = pv.id_proveedor) as num_pedidos,
+                       (select count(*) from productos p where p.id_proveedor = pv.id_proveedor) as num_productos
+                from proveedores pv";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " where (pv.nombre like :texto1 or pv.cif like :texto2 or pv.contacto like :texto3
+                             or pv.email like :texto4 or pv.telefono like :texto5)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+            $parametros[":texto4"] = $patron;
+            $parametros[":texto5"] = $patron;
+        }
+
+        $sql .= " order by pv.nombre";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Proveedor');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Devuelve un proveedor por su id (con sus contadores), o false si no existe
+    public function getProveedor(int $id_proveedor){
+        $prov = false;
+        $stmt = $this->dbh->prepare("select pv.*,
+                                            (select count(*) from pedidos_proveedor pp where pp.id_proveedor = pv.id_proveedor) as num_pedidos,
+                                            (select count(*) from productos p where p.id_proveedor = pv.id_proveedor) as num_productos
+                                     from proveedores pv
+                                     where pv.id_proveedor = :id_proveedor");
+        $stmt->bindValue(":id_proveedor", $id_proveedor);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Proveedor');
+        if ($stmt->execute()){
+            $prov = $stmt->fetch();
+        }
+        return $prov;
+    }
+
+    // Devuelve true si ya existe OTRO proveedor con ese CIF (al editar no se compara consigo mismo)
+    public function existeCif(string $cif, int $id_excluir = 0): bool {
+        $stmt = $this->dbh->prepare("select count(*) from proveedores
+                                     where cif = :cif and id_proveedor <> :id_excluir");
+        $stmt->bindValue(":cif", $cif);
+        $stmt->bindValue(":id_excluir", $id_excluir);
+        $stmt->execute();
+        return $stmt->fetchColumn() > 0;
+    }
+
+    // Inserta un proveedor nuevo. Devuelve true si se ha insertado
+    public function insertarProveedor(Proveedor $prov): bool {
+        $stmt = $this->dbh->prepare("insert into proveedores
+                                     (nombre, cif, contacto, email, telefono, direccion)
+                                     values
+                                     (:nombre, :cif, :contacto, :email, :telefono, :direccion)");
+        $stmt->bindValue(":nombre", $prov->nombre);
+        $stmt->bindValue(":cif", $prov->cif);
+        $stmt->bindValue(":contacto", $prov->contacto);
+        $stmt->bindValue(":email", $prov->email);
+        $stmt->bindValue(":telefono", $prov->telefono);
+        $stmt->bindValue(":direccion", $prov->direccion);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Modifica un proveedor. Devuelve true si la consulta se ha ejecutado bien
+    public function modificarProveedor(Proveedor $prov): bool {
+        $stmt = $this->dbh->prepare("update proveedores set
+                                        nombre = :nombre,
+                                        cif = :cif,
+                                        contacto = :contacto,
+                                        email = :email,
+                                        telefono = :telefono,
+                                        direccion = :direccion
+                                     where id_proveedor = :id_proveedor");
+        $stmt->bindValue(":nombre", $prov->nombre);
+        $stmt->bindValue(":cif", $prov->cif);
+        $stmt->bindValue(":contacto", $prov->contacto);
+        $stmt->bindValue(":email", $prov->email);
+        $stmt->bindValue(":telefono", $prov->telefono);
+        $stmt->bindValue(":direccion", $prov->direccion);
+        $stmt->bindValue(":id_proveedor", $prov->id_proveedor);
+        return $stmt->execute();
+    }
+
+    // Borra un proveedor. Sus productos se quedan sin proveedor habitual (ON DELETE SET NULL).
+    // Si tiene pedidos, la BD no deja borrarlo (ON DELETE RESTRICT): salta una excepción y devuelvo false
+    public function borrarProveedor(int $id_proveedor): bool {
+        try {
+            $stmt = $this->dbh->prepare("delete from proveedores where id_proveedor = :id_proveedor");
+            $stmt->bindValue(":id_proveedor", $id_proveedor);
+            $stmt->execute();
+            return $stmt->rowCount() === 1;
+        } catch (PDOException $e){
+            return false;
+        }
+    }
+
+    // Productos que nos suministra un proveedor (los que lo tienen como proveedor habitual)
+    public function getProductosDeProveedor(int $id_proveedor): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare("select p.*, c.nombre as categoria
+                                     from productos p
+                                     left join categorias c on p.id_categoria = c.id_categoria
+                                     where p.id_proveedor = :id_proveedor
+                                     order by p.codigo");
+        $stmt->bindValue(":id_proveedor", $id_proveedor);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'Producto');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // ===================== REPONER STOCK (PEDIDO DESDE BAJO MÍNIMO) =====================
+
+    // Proveedores que tienen productos por debajo del mínimo, con cuántos son cada uno
+    // Devuelve arrays: [ ["id_proveedor" => 1, "nombre" => "...", "productos" => 3], ... ]
+    public function getProveedoresBajoMinimo(): array {
+        $stmt = $this->dbh->prepare("select pv.id_proveedor, pv.nombre, count(*) as productos
+                                     from productos p
+                                     join proveedores pv on pv.id_proveedor = p.id_proveedor
+                                     where p.stock < p.stock_minimo
+                                     group by pv.id_proveedor, pv.nombre
+                                     order by pv.nombre");
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Cuántos productos bajo mínimo NO tienen proveedor habitual (no se pueden pedir solos)
+    public function contarBajoMinimoSinProveedor(): int {
+        $stmt = $this->dbh->prepare("select count(*) from productos
+                                     where stock < stock_minimo and id_proveedor is null");
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    // Productos de un proveedor que están bajo mínimo, con lo que YA está pedido y aún no ha llegado
+    // (líneas de sus pedidos en borrador, enviados o recibidos en parte). Así no se pide dos veces lo mismo.
+    // Devuelve arrays con: id_producto, codigo, nombre, precio_compra, stock, stock_minimo, pendiente
+    public function getBajoMinimoDeProveedor(int $id_proveedor): array {
+        $stmt = $this->dbh->prepare("select p.id_producto, p.codigo, p.nombre, p.precio_compra, p.stock, p.stock_minimo,
+                                            coalesce((select sum(l.cantidad - l.cantidad_recibida)
+                                                      from lineas_pedido_proveedor l
+                                                      join pedidos_proveedor pp on pp.id_pedido_proveedor = l.id_pedido_proveedor
+                                                      where l.id_producto = p.id_producto
+                                                        and pp.estado in ('borrador', 'enviado', 'parcial')), 0) as pendiente
+                                     from productos p
+                                     where p.id_proveedor = :id_proveedor and p.stock < p.stock_minimo
+                                     order by p.codigo");
+        $stmt->bindValue(":id_proveedor", $id_proveedor);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // ===================== PEDIDOS A PROVEEDOR =====================
+
+    // Parte común de las consultas de pedidos a proveedor: el pedido + los datos de su proveedor
+    private function sqlPedidosProveedor(): string {
+        return "select pp.*, pv.nombre as proveedor_nombre, pv.cif as proveedor_cif, pv.contacto as proveedor_contacto,
+                       pv.email as proveedor_email, pv.telefono as proveedor_telefono, pv.direccion as proveedor_direccion
+                from pedidos_proveedor pp
+                join proveedores pv on pv.id_proveedor = pp.id_proveedor";
+    }
+
+    // Guarda un pedido a proveedor NUEVO (en estado borrador) con sus líneas, en una TRANSACCIÓN
+    // Devuelve el id del pedido, o false si algo ha fallado
+    public function insertarPedidoProveedor(array $borrador, float $total, int $id_usuario){
+        try {
+            $this->dbh->beginTransaction();
+
+            $anio = (int) substr($borrador['fecha'], 0, 4);
+            [$secuencia, $numero] = $this->siguienteNumero("pedidos_proveedor", $anio);
+
+            $stmt = $this->dbh->prepare("insert into pedidos_proveedor
+                (anio, secuencia, numero, fecha, estado, id_proveedor, condiciones, total, id_usuario)
+                values
+                (:anio, :secuencia, :numero, :fecha, 'borrador', :id_proveedor, :condiciones, :total, :id_usuario)");
+            $stmt->bindValue(":anio", $anio);
+            $stmt->bindValue(":secuencia", $secuencia);
+            $stmt->bindValue(":numero", $numero);
+            $stmt->bindValue(":fecha", $borrador['fecha']);
+            $stmt->bindValue(":id_proveedor", $borrador['id_proveedor']);
+            $stmt->bindValue(":condiciones", $borrador['condiciones'] == "" ? null : $borrador['condiciones']);
+            $stmt->bindValue(":total", $total);
+            $stmt->bindValue(":id_usuario", $id_usuario);
+            $stmt->execute();
+            $id_pedido = (int) $this->dbh->lastInsertId();
+
+            $this->insertarLineas("lineas_pedido_proveedor", "id_pedido_proveedor", $id_pedido, $borrador['lineas']);
+
+            $this->dbh->commit();
+            return $id_pedido;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Guarda los cambios de un pedido a proveedor (solo si sigue en BORRADOR), en una TRANSACCIÓN
+    public function actualizarPedidoProveedor(int $id_pedido, array $borrador, float $total): bool {
+        try {
+            $this->dbh->beginTransaction();
+
+            // Bloqueo el pedido y compruebo que sigue siendo un borrador
+            $stmt = $this->dbh->prepare("select estado from pedidos_proveedor where id_pedido_proveedor = :id_pedido for update");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+            if ($stmt->fetchColumn() !== "borrador"){
+                $this->dbh->rollBack();
+                return false;
+            }
+
+            $stmt = $this->dbh->prepare("update pedidos_proveedor set
+                    fecha = :fecha,
+                    id_proveedor = :id_proveedor,
+                    condiciones = :condiciones,
+                    total = :total
+                where id_pedido_proveedor = :id_pedido");
+            $stmt->bindValue(":fecha", $borrador['fecha']);
+            $stmt->bindValue(":id_proveedor", $borrador['id_proveedor']);
+            $stmt->bindValue(":condiciones", $borrador['condiciones'] == "" ? null : $borrador['condiciones']);
+            $stmt->bindValue(":total", $total);
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+
+            // Las líneas se borran y se vuelven a insertar (igual que en presupuestos y pedidos de cliente)
+            $stmt = $this->dbh->prepare("delete from lineas_pedido_proveedor where id_pedido_proveedor = :id_pedido");
+            $stmt->bindValue(":id_pedido", $id_pedido);
+            $stmt->execute();
+
+            $this->insertarLineas("lineas_pedido_proveedor", "id_pedido_proveedor", $id_pedido, $borrador['lineas']);
+
+            $this->dbh->commit();
+            return true;
+
+        } catch (PDOException $e){
+            $this->dbh->rollBack();
+            return false;
+        }
+    }
+
+    // Busca pedidos a proveedor por número, nombre o CIF del proveedor, y por estado ("" = todos)
+    public function buscarPedidosProveedor(string $texto, string $estado): array {
+        $tablaresu = [];
+        $sql = $this->sqlPedidosProveedor() . " where 1 = 1";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " and (pp.numero like :texto1 or pv.nombre like :texto2 or pv.cif like :texto3)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+        }
+
+        if ($estado != ""){
+            $sql .= " and pp.estado = :estado";
+            $parametros[":estado"] = $estado;
+        }
+
+        $sql .= " order by pp.anio desc, pp.secuencia desc";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'PedidoProveedor');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Cuántos pedidos a proveedor hay de cada estado (para las pestañas), con la búsqueda aplicada
+    public function contarPedidosProveedorPorEstado(string $texto): array {
+        $totales = ["borrador" => 0, "enviado" => 0, "parcial" => 0, "recibido" => 0, "cerrado" => 0, "cancelado" => 0];
+        $sql = "select pp.estado, count(*) as total
+                from pedidos_proveedor pp
+                join proveedores pv on pv.id_proveedor = pp.id_proveedor";
+        $parametros = [];
+
+        if ($texto != ""){
+            $sql .= " where (pp.numero like :texto1 or pv.nombre like :texto2 or pv.cif like :texto3)";
+            $patron = "%" . $this->escaparLike($texto) . "%";
+            $parametros[":texto1"] = $patron;
+            $parametros[":texto2"] = $patron;
+            $parametros[":texto3"] = $patron;
+        }
+
+        $sql .= " group by pp.estado";
+
+        $stmt = $this->dbh->prepare($sql);
+        foreach ($parametros as $nombre => $valor){
+            $stmt->bindValue($nombre, $valor);
+        }
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila){
+            $totales[$fila['estado']] = $fila['total'];
+        }
+        return $totales;
+    }
+
+    // Devuelve un pedido a proveedor por su id (con los datos de su proveedor), o false
+    public function getPedidoProveedor(int $id_pedido){
+        $ped = false;
+        $stmt = $this->dbh->prepare($this->sqlPedidosProveedor() . " where pp.id_pedido_proveedor = :id_pedido");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'PedidoProveedor');
+        if ($stmt->execute()){
+            $ped = $stmt->fetch();
+        }
+        return $ped;
+    }
+
+    // Líneas de un pedido a proveedor en su orden (arrays, como las de los otros documentos)
+    public function getLineasPedidoProveedor(int $id_pedido): array {
+        $stmt = $this->dbh->prepare("select * from lineas_pedido_proveedor
+                                     where id_pedido_proveedor = :id_pedido
+                                     order by orden");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Pedidos hechos a un proveedor, del más reciente al más antiguo
+    public function getPedidosDeProveedor(int $id_proveedor): array {
+        $tablaresu = [];
+        $stmt = $this->dbh->prepare($this->sqlPedidosProveedor() . "
+                                     where pp.id_proveedor = :id_proveedor
+                                     order by pp.fecha desc, pp.id_pedido_proveedor desc");
+        $stmt->bindValue(":id_proveedor", $id_proveedor);
+        $stmt->setFetchMode(PDO::FETCH_CLASS, 'PedidoProveedor');
+        if ($stmt->execute()){
+            $tablaresu = $stmt->fetchAll();
+        }
+        return $tablaresu;
+    }
+
+    // Marca un pedido como ENVIADO al proveedor (solo si era un borrador). Devuelve true si ha cambiado
+    // El "and estado = 'borrador'" hace la comprobación en la misma orden: si otra persona ya lo ha
+    // enviado, no se cambia ninguna fila y devuelve false
+    public function marcarPedidoProveedorEnviado(int $id_pedido): bool {
+        $stmt = $this->dbh->prepare("update pedidos_proveedor set estado = 'enviado'
+                                     where id_pedido_proveedor = :id_pedido and estado = 'borrador'");
+        $stmt->bindValue(":id_pedido", $id_pedido);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
+    }
+
+    // Borra un pedido a proveedor (solo si es un borrador). Sus líneas se borran solas (ON DELETE CASCADE)
+    public function borrarPedidoProveedor(int $id_pedido): bool {
+        $stmt = $this->dbh->prepare("delete from pedidos_proveedor
+                                     where id_pedido_proveedor = :id_pedido and estado = 'borrador'");
         $stmt->bindValue(":id_pedido", $id_pedido);
         $stmt->execute();
         return $stmt->rowCount() === 1;

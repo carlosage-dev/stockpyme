@@ -1,10 +1,11 @@
 <?php
 // =====================================================================
-// EDITOR DE DOCUMENTOS (presupuestos y pedidos de cliente)
+// EDITOR DE DOCUMENTOS (presupuestos, pedidos de cliente y pedidos a proveedor)
 //
 // Mientras se edita, el documento es un BORRADOR que vive en la sesión:
 //   $_SESSION['borrador_presupuesto'] = [ "cliente_nombre" => ..., "lineas" => [ [...], [...] ] ]
 //   $_SESSION['borrador_pedido']      = (igual, pero sin usar la validez)
+//   $_SESSION['borrador_compra']      = (igual, pero con "id_proveedor" en vez de cliente)
 // No se toca la BD hasta pulsar "Guardar".
 //
 // Cada línea es un array:
@@ -31,6 +32,34 @@ function nuevoBorrador(): array {
         "condiciones" => "",
         "lineas" => []
     ];
+}
+
+// Borrador vacío de un PEDIDO A PROVEEDOR: el mismo de siempre + los datos del proveedor.
+// Los campos del cliente se quedan sin usar. Que exista la clave "id_proveedor" es lo que
+// indica que el borrador es de un pedido a proveedor (ver esCompra)
+function nuevoBorradorCompra(): array {
+    $borrador = nuevoBorrador();
+    $borrador['id_proveedor'] = null;
+    $borrador['proveedor_nombre'] = "";
+    $borrador['proveedor_cif'] = "";
+    $borrador['proveedor_contacto'] = "";
+    $borrador['proveedor_email'] = "";
+    return $borrador;
+}
+
+// true si el borrador es de un pedido a proveedor
+// (array_key_exists mira si existe la clave aunque valga null; isset daría false con null)
+function esCompra(array $borrador): bool {
+    return array_key_exists("id_proveedor", $borrador);
+}
+
+// Copia en el borrador los datos del proveedor elegido (solo para enseñarlos en el editor)
+function copiarProveedorAlBorrador(array &$borrador, Proveedor $prov){
+    $borrador['id_proveedor'] = $prov->id_proveedor;
+    $borrador['proveedor_nombre'] = $prov->nombre;
+    $borrador['proveedor_cif'] = $prov->cif;
+    $borrador['proveedor_contacto'] = ($prov->contacto == null) ? "" : $prov->contacto;
+    $borrador['proveedor_email'] = ($prov->email == null) ? "" : $prov->email;
 }
 
 // Copia los datos de un cliente registrado en el borrador (la "foto" del documento)
@@ -61,11 +90,31 @@ function cargarBorrador($doc, array $lineas): array {
         $borrador['validez_dias'] = (string) $doc->validez_dias;
     }
     $borrador['condiciones'] = ($doc->condiciones == null) ? "" : $doc->condiciones;
+    $borrador['lineas'] = lineasDeLaBD($lineas);
+    return $borrador;
+}
 
+// Carga en un borrador un PEDIDO A PROVEEDOR ya guardado (para editarlo)
+function cargarBorradorCompra(PedidoProveedor $ped, array $lineas): array {
+    $borrador = nuevoBorradorCompra();
+    $borrador['id_proveedor'] = $ped->id_proveedor;
+    $borrador['proveedor_nombre'] = $ped->proveedor_nombre;
+    $borrador['proveedor_cif'] = $ped->proveedor_cif;
+    $borrador['proveedor_contacto'] = ($ped->proveedor_contacto == null) ? "" : $ped->proveedor_contacto;
+    $borrador['proveedor_email'] = ($ped->proveedor_email == null) ? "" : $ped->proveedor_email;
+    $borrador['fecha'] = $ped->fecha;
+    $borrador['condiciones'] = ($ped->condiciones == null) ? "" : $ped->condiciones;
+    $borrador['lineas'] = lineasDeLaBD($lineas);
+    return $borrador;
+}
+
+// Convierte las líneas que vienen de la BD en líneas del borrador
+function lineasDeLaBD(array $lineas): array {
+    $resultado = [];
     foreach ($lineas as $linea){
         $esObservacion = ($linea['tipo'] == "observacion");
         // La BD devuelve los DECIMAL como "2.00": (float) quita los ceros que sobran -> "2"
-        $borrador['lineas'][] = [
+        $resultado[] = [
             "tipo" => $linea['tipo'],
             "id_producto" => $linea['id_producto'],
             "codigo" => $linea['codigo'],
@@ -76,7 +125,7 @@ function cargarBorrador($doc, array $lineas): array {
             "iva" => $linea['iva']
         ];
     }
-    return $borrador;
+    return $resultado;
 }
 
 // Si el cliente no está registrado y se marcó la casilla, prepara el Cliente para darlo de alta
@@ -98,7 +147,7 @@ function clienteNuevoDesdeBorrador(array $borrador){
 // Campos de "añadir" del editor (cliente, producto, línea libre, observación)
 // Vacíos normalmente; si hubo un error, con lo que se había escrito para no perderlo
 function camposNuevos(array $post = []): array {
-    $campos = ["buscar_cliente" => "", "producto" => "", "cantidad_producto" => "1",
+    $campos = ["buscar_cliente" => "", "buscar_proveedor" => "", "producto" => "", "cantidad_producto" => "1",
                "libre_descripcion" => "", "libre_cantidad" => "", "libre_precio" => "", "observacion" => ""];
     foreach ($campos as $campo => $valor){
         $campos[$campo] = trim($post[$campo] ?? $valor);
@@ -123,7 +172,8 @@ function campoLinea(array $post, string $campo, int $i, string $porDefecto): str
 // Se hace en cada POST, pulse el botón que pulse, para no perder nada de lo escrito.
 function recogerFormulario(array &$borrador, array $post){
     // Los datos del cliente solo se escriben a mano si NO es un cliente registrado
-    if ($borrador['id_cliente'] == null){
+    // (en los pedidos a proveedor no hay cliente: el proveedor se elige de la lista)
+    if (!esCompra($borrador) && $borrador['id_cliente'] == null){
         $tipo = $post['cliente_tipo'] ?? "";
         $borrador['cliente_tipo'] = in_array($tipo, ["empresa", "particular"]) ? $tipo : "particular";
         $borrador['cliente_nombre'] = trim($post['cliente_nombre'] ?? "");
@@ -159,7 +209,7 @@ function intercambiarLineas(array &$lineas, int $a, int $b){
 
 // Ejecuta el botón pulsado. Devuelve los errores (vacío si ha ido bien).
 //   $precioSugerido: "precio_venta" en presupuestos y pedidos de cliente,
-//                    "precio_compra" en pedidos a proveedor
+//                    "precio_compra" en pedidos a proveedor (lo que nos cuesta a nosotros)
 function procesarAccion(string $accion, array &$borrador, $ac, array $post, string $precioSugerido): array {
     $errores = [];
 
@@ -171,6 +221,8 @@ function procesarAccion(string $accion, array &$borrador, $ac, array $post, stri
             $accion = "anadir_observacion";
         } else if (trim($post['buscar_cliente'] ?? "") != ""){
             $accion = "elegir_cliente";
+        } else if (trim($post['buscar_proveedor'] ?? "") != ""){
+            $accion = "elegir_proveedor";
         }
     }
 
@@ -197,6 +249,23 @@ function procesarAccion(string $accion, array &$borrador, $ac, array $post, stri
         $borrador['cliente_email'] = "";
         $borrador['cliente_telefono'] = "";
 
+    } else if ($accion == "elegir_proveedor"){
+        // Igual que con los clientes: la sugerencia es "#2 | Nombre (CIF)"
+        $id = ltrim(codigoDeSugerencia($post['buscar_proveedor'] ?? ""), "#");
+        $prov = ctype_digit($id) ? $ac->getProveedor($id) : false;
+        if ($prov){
+            copiarProveedorAlBorrador($borrador, $prov);
+        } else {
+            $errores[] = "Elige un proveedor de la lista de sugerencias (escribe parte de su nombre o CIF)";
+        }
+
+    } else if ($accion == "cambiar_proveedor"){
+        $borrador['id_proveedor'] = null;
+        $borrador['proveedor_nombre'] = "";
+        $borrador['proveedor_cif'] = "";
+        $borrador['proveedor_contacto'] = "";
+        $borrador['proveedor_email'] = "";
+
     } else if ($accion == "anadir_producto"){
         $codigo = codigoDeSugerencia($post['producto'] ?? "");
         $cantidad = trim($post['cantidad_producto'] ?? "1");
@@ -220,7 +289,10 @@ function procesarAccion(string $accion, array &$borrador, $ac, array $post, stri
 
     } else if ($accion == "anadir_libre"){
         $descripcion = trim($post['libre_descripcion'] ?? "");
-        if ($descripcion == ""){
+        if (esCompra($borrador)){
+            // Lo que se pide al proveedor entra luego en el stock: tiene que ser un producto
+            $errores[] = "En un pedido a proveedor solo se pueden añadir productos y observaciones";
+        } else if ($descripcion == ""){
             $errores[] = "Escribe el concepto de la línea libre (ej: Mano de obra)";
         } else {
             $cantidad = normalizarNumero($post['libre_cantidad'] ?? "");
@@ -338,9 +410,35 @@ function validarBorrador(array $borrador, $ac, bool $conValidez = true): array {
         $errores[] = "La validez debe ser un número de días entre 1 y 365";
     }
 
-    // LÍNEAS
-    $lineasConImporte = 0;
+    // LÍNEAS (array_merge junta los errores de las líneas con los de arriba)
+    return array_merge($errores, validarLineas($borrador['lineas']));
+}
+
+// Comprueba un borrador de PEDIDO A PROVEEDOR antes de guardarlo. Devuelve la lista de errores.
+function validarBorradorCompra(array $borrador): array {
+    $errores = [];
+
+    if ($borrador['id_proveedor'] == null){
+        $errores[] = "Elige el proveedor al que le haces el pedido";
+    }
+    if (!fechaValida($borrador['fecha'])){
+        $errores[] = "La fecha no es válida";
+    }
     foreach ($borrador['lineas'] as $i => $linea){
+        if ($linea['tipo'] == "libre"){
+            $errores[] = "Línea " . ($i + 1) . ": en un pedido a proveedor no puede haber líneas libres";
+        }
+    }
+
+    return array_merge($errores, validarLineas($borrador['lineas'], "un producto"));
+}
+
+// Comprueba las líneas de cualquier documento (la usan validarBorrador y validarBorradorCompra)
+//   $queAnadir: lo que se pide si no hay ninguna línea con importe
+function validarLineas(array $lineas, string $queAnadir = "un producto o una línea libre"): array {
+    $errores = [];
+    $lineasConImporte = 0;
+    foreach ($lineas as $i => $linea){
         $num = "Línea " . ($i + 1) . ": ";
 
         if ($linea['descripcion'] == ""){
@@ -371,7 +469,7 @@ function validarBorrador(array $borrador, $ac, bool $conValidez = true): array {
     }
 
     if ($lineasConImporte == 0){
-        $errores[] = "Añade al menos un producto o una línea libre";
+        $errores[] = "Añade al menos " . $queAnadir;
     }
 
     return $errores;

@@ -17,6 +17,11 @@ $tcategorias = $ac->getCategoriasConTotal($buscar);
 $totalProductos = $ac->contarProductos($buscar);
 $totalSinCategoria = $ac->contarSinCategoria($buscar);
 
+// Para el aviso de bajo mínimo: a qué proveedores hay que hacerles pedido (botones "Pedir a...")
+// y cuántos productos bajo mínimo no tienen proveedor habitual (esos no se pueden pedir solos)
+$proveedoresBajoMinimo = $ac->getProveedoresBajoMinimo();
+$bajoMinimoSinProveedor = $ac->contarBajoMinimoSinProveedor();
+
 // Mensajes después de alta, edición o borrado
 $mensaje = "";
 if (isset($_GET['alta'])){
