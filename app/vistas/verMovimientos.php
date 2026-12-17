@@ -20,6 +20,11 @@ foreach ($tmovimientos as $mov) {
         <p class="subtitulo">Cada movimiento actualiza el stock del producto al momento.</p>
     </div>
     <div class="botones-titulo">
+        <?php if (count($tmovimientos) > 0): ?>
+            <!-- Descarga en Excel TODOS los movimientos que cumplen los filtros puestos (la tabla solo enseña los últimos) -->
+            <a href="<?= htmlspecialchars(urlConFiltros("exportarMovimientos.php", $filtros, [])) ?>" class="boton boton-claro"
+               title="Descarga todos los movimientos que cumplen los filtros puestos"><?= icono("excel") ?> Exportar a Excel</a>
+        <?php endif; ?>
         <a href="productos.php" class="boton boton-claro"><?= icono("paquete") ?> Ver productos</a>
     </div>
 </div>

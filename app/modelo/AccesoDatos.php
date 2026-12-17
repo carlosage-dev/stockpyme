@@ -246,7 +246,8 @@ class AccesoDatos {
     //   $categoria -> id de la categoría, "sin" (sin categoría) o ""
     //   $desde, $hasta -> fechas "AAAA-MM-DD" (los dos días incluidos)
     // Sin filtros devuelve los 20 últimos; con filtros, hasta 500
-    public function buscarMovimientos(string $texto, string $categoria, string $desde, string $hasta): array {
+    // $paraExportar = true (Excel): todos los que cumplan los filtros, sin límite y del más antiguo al más nuevo
+    public function buscarMovimientos(string $texto, string $categoria, string $desde, string $hasta, bool $paraExportar = false): array {
         $tablaresu = [];
         $sql = "select m.*, p.codigo, p.nombre, u.nombre as usuario
                 from movimientos m
@@ -278,8 +279,12 @@ class AccesoDatos {
             $parametros[":hasta"] = $hasta . " 23:59:59";
         }
 
-        $hayFiltros = ($texto != "" || $categoria != "" || $desde != "" || $hasta != "");
-        $sql .= " order by m.fecha desc, m.id_movimiento desc limit " . ($hayFiltros ? 500 : 20);
+        if ($paraExportar){
+            $sql .= " order by m.fecha, m.id_movimiento";
+        } else {
+            $hayFiltros = ($texto != "" || $categoria != "" || $desde != "" || $hasta != "");
+            $sql .= " order by m.fecha desc, m.id_movimiento desc limit " . ($hayFiltros ? 500 : 20);
+        }
 
         $stmt = $this->dbh->prepare($sql);
         foreach ($parametros as $nombre => $valor){
@@ -1875,6 +1880,99 @@ class AccesoDatos {
             $tablaresu = $stmt->fetchAll();
         }
         return $tablaresu;
+    }
+
+    // =========================================================
+    // INFORMES Y EXPORTAR A EXCEL (Fase 8)
+    // =========================================================
+
+    // Unidades que han entrado y salido cada mes desde una fecha ("2026-01-01")
+    // Devuelve una fila por mes que tenga movimientos: ["mes" => "2026-03", "entradas" => 40, "salidas" => 25]
+    // (los meses sin movimientos no salen: el controlador los rellena con 0)
+    public function getMovimientosPorMes(string $desde): array {
+        $stmt = $this->dbh->prepare("select date_format(fecha, '%Y-%m') as mes,
+                                            sum(case when tipo = 'entrada' then cantidad else 0 end) as entradas,
+                                            sum(case when tipo = 'salida' then cantidad else 0 end) as salidas
+                                     from movimientos
+                                     where fecha >= :desde
+                                     group by mes
+                                     order by mes");
+        $stmt->bindValue(":desde", $desde . " 00:00:00");
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Los productos con más unidades de salida desde una fecha (los $cuantos primeros)
+    public function getProductosMasSalidas(string $desde, int $cuantos): array {
+        $stmt = $this->dbh->prepare("select p.codigo, p.nombre, sum(m.cantidad) as unidades
+                                     from movimientos m
+                                     join productos p on m.id_producto = p.id_producto
+                                     where m.tipo = 'salida' and m.fecha >= :desde
+                                     group by p.id_producto, p.codigo, p.nombre
+                                     order by unidades desc, p.codigo
+                                     limit :cuantos");
+        $stmt->bindValue(":desde", $desde . " 00:00:00");
+        // LIMIT necesita un número de verdad, no un texto: por eso PDO::PARAM_INT
+        $stmt->bindValue(":cuantos", $cuantos, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Lo que vale el stock de cada categoría a precio de compra (stock x precio_compra), de más a menos
+    public function getValorStockPorCategoria(): array {
+        $stmt = $this->dbh->prepare("select coalesce(c.nombre, 'Sin categoría') as categoria,
+                                            sum(p.stock * p.precio_compra) as valor,
+                                            sum(p.stock) as unidades
+                                     from productos p
+                                     left join categorias c on p.id_categoria = c.id_categoria
+                                     group by c.id_categoria, c.nombre
+                                     order by valor desc");
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Cuántos presupuestos hay en cada estado y cuánto suman: ["borrador" => ["num" => 3, "importe" => 450.0], ...]
+    public function getPresupuestosPorEstado(): array {
+        $resultado = [];
+        foreach (["borrador", "enviado", "aceptado", "rechazado"] as $estado){
+            $resultado[$estado] = ["num" => 0, "importe" => 0.0];   // los estados sin presupuestos salen con 0
+        }
+        $stmt = $this->dbh->prepare("select estado, count(*) as num, sum(total) as importe
+                                     from presupuestos
+                                     group by estado");
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila){
+            $resultado[$fila['estado']] = ["num" => (int) $fila['num'], "importe" => (float) $fila['importe']];
+        }
+        return $resultado;
+    }
+
+    // Cuántos productos están por debajo de su stock mínimo
+    public function contarProductosBajoMinimo(): int {
+        $stmt = $this->dbh->prepare("select count(*) from productos where stock < stock_minimo");
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    // Unidades que han entrado o salido (según $tipo) desde una fecha
+    public function sumarMovimientosDesde(string $tipo, string $desde): int {
+        $stmt = $this->dbh->prepare("select coalesce(sum(cantidad), 0) from movimientos
+                                     where tipo = :tipo and fecha >= :desde");
+        $stmt->bindValue(":tipo", $tipo);
+        $stmt->bindValue(":desde", $desde . " 00:00:00");
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    // Todos los productos con el nombre de su categoría y de su proveedor (para exportar el inventario a Excel)
+    public function getInventario(): array {
+        $stmt = $this->dbh->prepare("select p.*, c.nombre as categoria, pr.nombre as proveedor
+                                     from productos p
+                                     left join categorias c on p.id_categoria = c.id_categoria
+                                     left join proveedores pr on p.id_proveedor = pr.id_proveedor
+                                     order by p.codigo");
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
 }

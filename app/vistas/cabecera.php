@@ -55,6 +55,7 @@ $conMenu = isset($_SESSION['id_usuario']);
                 <a href="pedidosProveedor.php" class="<?= $enPedidosProveedor ? 'activo' : '' ?>"><?= icono("lista", 20) ?> Pedidos a proveedor</a>
 
                 <span class="menu-seccion">Datos</span>
+                <a href="informes.php" class="<?= str_contains($paginaActual, "informes") ? 'activo' : '' ?>"><?= icono("grafico", 20) ?> Informes</a>
                 <a href="importar.php" class="<?= str_contains($paginaActual, "importar") ? 'activo' : '' ?>"><?= icono("subir", 20) ?> Importar Excel</a>
             </nav>
 

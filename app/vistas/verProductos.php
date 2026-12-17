@@ -17,6 +17,7 @@ foreach ($tproductos as $pro) {
         <p class="subtitulo">Busca, filtra por categoría y vigila los productos que bajan del stock mínimo.</p>
     </div>
     <div class="botones-titulo">
+        <a href="exportarInventario.php" class="boton boton-claro"><?= icono("excel") ?> Exportar a Excel</a>
         <a href="importar.php" class="boton boton-claro"><?= icono("subir") ?> Importar Excel</a>
         <a href="nuevoProducto.php" class="boton"><?= icono("mas") ?> Nuevo producto</a>
     </div>
